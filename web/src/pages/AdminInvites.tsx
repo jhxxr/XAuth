@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, errorMessage, type Invite } from "../api";
+import { api, errorMessage, type CreateInviteInput, type Invite } from "../api";
 import { Dialog, useToast } from "../components/Dialog";
 import { AppShell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -14,13 +14,15 @@ const statusBadge: Record<Invite["status"], { tone: "seal" | "plain" | "void"; l
   revoked: { tone: "void", label: "已撤销" },
 };
 
-type Created = { code: string; link: string; emailed: boolean; email: string; sendFailed: boolean };
+type Created = Awaited<ReturnType<typeof api.createInvite>> & { sendFailed: boolean };
 
 export function AdminInvitesPage() {
   const toast = useToast();
   const [mailEnabled, setMailEnabled] = useState(false);
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [error, setError] = useState("");
+  const [customizing, setCustomizing] = useState(false);
+  const [customError, setCustomError] = useState("");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
   const [defaults, setDefaults] = useState({ expiresInDays: 7, maxExpiresInDays: 90 });
@@ -42,6 +44,23 @@ export function AdminInvitesPage() {
     void loadInvites();
   }, []);
 
+  const createInvite = async (input: CreateInviteInput = {}) => {
+    if (creating) return;
+    const showError = customizing ? setCustomError : setError;
+    showError("");
+    setCreating(true);
+    try {
+      const result = await api.createInvite(input);
+      setCustomizing(false);
+      setCreated({ ...result, sendFailed: !!input.sendEmail && !result.emailed });
+      void loadInvites();
+    } catch (err) {
+      showError(errorMessage(err));
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const revoke = async (inv: Invite) => {
     if (!window.confirm("撤销后这个邀请码将无法再使用。")) return;
     try {
@@ -57,8 +76,24 @@ export function AdminInvitesPage() {
   return (
     <AppShell
       title="注册与邀请"
-      description="生成邀请码、查看谁用过。谁可以注册、要不要验证邮箱，在系统设置里调整。"
-      actions={<Button onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />生成邀请码</Button>}
+      description="直接生成一次性邀请码，发给对方，由对方填写自己的邮箱注册。"
+      actions={
+        <>
+          <Button onClick={() => void createInvite()} busy={creating && !customizing} disabled={creating}>
+            <Icon name="plus" className="size-4" />直接生成邀请码
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={creating}
+            onClick={() => {
+              setCustomError("");
+              setCustomizing(true);
+            }}
+          >
+            自定义邀请
+          </Button>
+        </>
+      }
     >
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
 
@@ -81,7 +116,7 @@ export function AdminInvitesPage() {
             <table className="data-table min-w-[720px]">
               <thead>
                 <tr>
-                  {["状态", "邮箱", "留言", "创建", "过期", "使用者", ""].map((h, i) => (
+                  {["状态", "限定邮箱", "留言", "创建", "过期", "使用者", ""].map((h, i) => (
                     <th key={i} scope="col">{h}</th>
                   ))}
                 </tr>
@@ -110,24 +145,33 @@ export function AdminInvitesPage() {
               </tbody>
             </table>
             {invites && invites.length === 0 && (
-              <p className="p-8 text-center text-sm text-ink-soft">还没有邀请码。点击右上角生成一个。</p>
+              <p className="p-8 text-center text-sm text-ink-soft">还没有邀请码。点击“直接生成邀请码”即可创建。</p>
             )}
           </div>
         </section>
       </div>
 
-      <CreateInviteDialog
-        open={creating}
-        mailEnabled={mailEnabled}
-        defaultDays={defaults.expiresInDays}
-        maxDays={defaults.maxExpiresInDays}
-        onClose={() => setCreating(false)}
-        onCreated={(c) => {
-          setCreating(false);
-          setCreated(c);
-          void loadInvites();
-        }}
-      />
+      <Dialog
+        open={customizing}
+        onClose={() => setCustomizing(false)}
+        dismissible={!creating}
+        title="自定义邀请"
+        description="可以调整有效期、添加留言，或限定注册邮箱。"
+        footer={
+          <>
+            <Button variant="ghost" disabled={creating} onClick={() => setCustomizing(false)}>取消</Button>
+            <Button type="submit" form="create-invite" busy={creating}>生成邀请码</Button>
+          </>
+        }
+      >
+        <CreateInviteForm
+          mailEnabled={mailEnabled}
+          defaultDays={defaults.expiresInDays}
+          maxDays={defaults.maxExpiresInDays}
+          error={customError}
+          onCreate={createInvite}
+        />
+      </Dialog>
 
       <Dialog
         open={!!created}
@@ -138,7 +182,7 @@ export function AdminInvitesPage() {
       >
         {created && (
           <div className="space-y-4">
-            {created.emailed && <Notice tone="info">邀请邮件已发送至 {created.email}。</Notice>}
+            {created.emailed && <Notice tone="info">邀请邮件已发送至 {created.invite.email}。</Notice>}
             {created.sendFailed && <Notice>邀请邮件没有发出。请把下面的邀请码或链接手动发给对方。</Notice>}
             <div>
               <GroupLabel as="p">邀请码</GroupLabel>
@@ -149,7 +193,8 @@ export function AdminInvitesPage() {
               <Copyable value={created.link} label="注册链接" wrap />
             </div>
             <p className="text-[0.8125rem] leading-5 text-ink-soft">
-              把邀请码或链接通过安全的方式发给对方。对方打开链接后可以直接完成注册。
+              {created.invite.email ? `仅限 ${created.invite.email} 注册。` : "把邀请码或链接发给对方，对方可以用自己的邮箱注册。"}
+              有效期至 {new Date(created.invite.expiresAt).toLocaleString("zh-CN", { dateStyle: "short", timeStyle: "short" })}。
             </p>
           </div>
         )}
@@ -158,94 +203,61 @@ export function AdminInvitesPage() {
   );
 }
 
-function CreateInviteDialog({
-  open,
+function CreateInviteForm({
   mailEnabled,
   defaultDays,
   maxDays,
-  onClose,
-  onCreated,
+  error,
+  onCreate,
 }: {
-  open: boolean;
   mailEnabled: boolean;
   defaultDays: number;
   maxDays: number;
-  onClose: () => void;
-  onCreated: (c: Created) => void;
+  error: string;
+  onCreate: (input: CreateInviteInput) => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [email, setEmail] = useState("");
   const [sendEmail, setSendEmail] = useState(true);
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
-    setBusy(true);
-    setError("");
-    try {
-      const to = String(d.get("email") ?? "").trim();
-      const wantMail = mailEnabled && !!to && sendEmail;
-      const r = await api.createInvite({
-        email: to,
-        note: String(d.get("note") ?? "").trim(),
-        expiresInDays: Number(d.get("expiresInDays")),
-        sendEmail: wantMail,
-      });
-      onCreated({ code: r.code, link: r.link, emailed: r.emailed, email: to, sendFailed: wantMail && !r.emailed });
-      setEmail("");
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
+    const to = String(d.get("email") ?? "").trim();
+    onCreate({
+      email: to,
+      note: String(d.get("note") ?? "").trim(),
+      expiresInDays: Number(d.get("expiresInDays")),
+      sendEmail: mailEnabled && !!to && sendEmail,
+    });
   };
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title="生成邀请码"
-      description="可选绑定邮箱；绑定后只有该邮箱能使用这个邀请码。"
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>取消</Button>
-          <Button type="submit" form="create-invite" busy={busy}>生成邀请码</Button>
-        </>
-      }
-    >
-      <form id="create-invite" onSubmit={submit} className="space-y-4">
-        {error && <Notice>{error}</Notice>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="受邀邮箱"
-            name="email"
-            type="email"
-            autoComplete="off"
-            placeholder="选填"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoFocus
-          />
-          <Field label="有效期（天）" name="expiresInDays" type="number" min={1} max={maxDays} defaultValue={defaultDays} required />
-        </div>
-        <Field label="留言" name="note" maxLength={200} autoComplete="off" hint="选填。会写入邀请邮件，方便对方确认来源。" />
+    <form id="create-invite" onSubmit={submit} className="space-y-4">
+      {error && <Notice>{error}</Notice>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="有效期（天）" name="expiresInDays" type="number" min={1} max={maxDays} defaultValue={defaultDays} required autoFocus />
+        <Field
+          label="限定邮箱（选填）"
+          name="email"
+          type="email"
+          autoComplete="off"
+          placeholder="不限邮箱"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </div>
+      <Field label="留言" name="note" maxLength={200} autoComplete="off" hint="选填。会写入邀请邮件，方便对方确认来源。" />
+      {email.trim() && (
         <div className="rounded-xl border border-line bg-white/70 px-3.5 py-3">
           <Check
             label="发送邀请邮件"
-            description={
-              mailEnabled
-                ? email
-                  ? "通过已配置的 SMTP 把邀请码和链接发送到上面的邮箱。"
-                  : "先填写受邀邮箱才能发送邮件。"
-                : "这个站点没有配置 SMTP，无法自动发送。请手动复制邀请码。"
-            }
-            checked={mailEnabled && !!email && sendEmail}
+            description={mailEnabled ? "把邀请码和注册链接发送到限定邮箱。" : "当前未配置 SMTP，请复制邀请码或链接发给对方。"}
+            checked={mailEnabled && sendEmail}
             onChange={setSendEmail}
-            disabled={!mailEnabled || !email}
+            disabled={!mailEnabled}
           />
         </div>
-      </form>
-    </Dialog>
+      )}
+    </form>
   );
 }

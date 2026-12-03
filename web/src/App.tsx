@@ -126,7 +126,7 @@ export function App() {
             </AppShell>
           );
         }
-        if (path === "/admin") return <AdminOverviewPage />;
+        if (path === "/admin") return <AdminOverviewPage key={user.id} />;
         if (path === "/admin/users") return <UsersPage />;
         if (path === "/admin/invites") return <AdminInvitesPage />;
         if (path === "/admin/settings") return <AdminSystemPage />;

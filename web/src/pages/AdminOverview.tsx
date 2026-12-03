@@ -1,20 +1,13 @@
 import { useEffect, useState } from "react";
-import {
-  api,
-  type App,
-  type AuditEvent,
-  type Invite,
-  type SigningKey,
-  type SystemSettings,
-  type TotpEntry,
-  type User,
-} from "../api";
+import { api, errorMessage, type AdminOverview, type AuditEvent, type TotpEntry } from "../api";
 import { useToast } from "../components/Dialog";
 import { Icon, type IconName } from "../components/Icon";
 import { AppShell } from "../components/Shell";
-import { Badge, Copyable, Empty } from "../components/ui";
+import { Badge, Copyable, Empty, Notice } from "../components/ui";
 import { Link } from "../router";
 import { useSession } from "../session";
+import { codeSecondsLeft, formatCode } from "../totp";
+import { useTotpEntries } from "../useTotpEntries";
 import { CommandTile } from "./Account";
 
 function eventDotTone(type: string) {
@@ -75,21 +68,29 @@ const shortTime = new Intl.DateTimeFormat("zh-CN", {
   minute: "2-digit",
 });
 
-function SharedTotpOverview({ entries }: { entries: TotpEntry[] | null }) {
+function SharedTotpOverview({ entries, error }: { entries: TotpEntry[] | null; error: string }) {
   const toast = useToast();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const hasEntries = !!entries?.length;
+  useEffect(() => {
+    if (!hasEntries) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasEntries]);
   const visible = expanded ? entries : entries?.slice(0, 4);
 
   const copy = async (entry: TotpEntry) => {
-    if (!entry.code) return;
+    if (!entry.code || codeSecondsLeft(entry.validUntil ?? 0, Date.now()) === 0) return;
     try {
       await navigator.clipboard.writeText(entry.code);
       setCopiedId(entry.id);
-      toast(`已复制「${entry.name}」验证码：${entry.code}`);
+      toast(`已复制「${entry.name}」验证码`);
       setTimeout(() => setCopiedId((prev) => (prev === entry.id ? null : prev)), 1500);
     } catch {
-      // Ignore
+      toast("复制失败，请手动复制验证码");
     }
   };
 
@@ -115,7 +116,10 @@ function SharedTotpOverview({ entries }: { entries: TotpEntry[] | null }) {
       </header>
 
       <div className="p-5 sm:p-6">
-        {!entries || entries.length === 0 ? (
+        {error && <Notice>验证码刷新失败，正在重试。{error}</Notice>}
+        {entries === null ? (
+          !error && <p role="status" className="text-sm text-ink-soft">正在加载验证码…</p>
+        ) : entries.length === 0 ? (
           <Empty icon="timer">
             尚未创建团队共享验证器。前往{" "}
             <Link href="/admin/totp" className="font-medium text-stamp underline">
@@ -128,10 +132,13 @@ function SharedTotpOverview({ entries }: { entries: TotpEntry[] | null }) {
             {visible?.map((e) => {
               const isCopied = copiedId === e.id;
               const userCount = e.userIds?.length ?? 0;
+              const left = codeSecondsLeft(e.validUntil ?? 0, now);
+              const code = left > 0 ? e.code : undefined;
               return (
                 <button
                   key={e.id}
                   type="button"
+                  disabled={!code}
                   onClick={() => copy(e)}
                   className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border p-3.5 text-left transition-all ${
                     isCopied
@@ -147,10 +154,10 @@ function SharedTotpOverview({ entries }: { entries: TotpEntry[] | null }) {
                   </div>
                   <div className="mt-2.5 flex w-full items-baseline justify-between gap-2">
                     <span className="font-mono text-xl font-bold tracking-[0.14em] text-ink tabular-nums group-hover:text-stamp">
-                      {e.code ? `${e.code.slice(0, 3)} ${e.code.slice(3)}` : "••• •••"}
+                      {code ? formatCode(code) : "••• •••"}
                     </span>
                     <span className="font-mono text-[0.6875rem] text-ink-faint group-hover:text-stamp">
-                      {isCopied ? "✓ 已复制" : `${e.remaining ?? 30}s`}
+                      {!code ? "等待刷新" : isCopied ? "已复制" : `${left}s`}
                     </span>
                   </div>
                 </button>
@@ -184,49 +191,34 @@ export function AdminOverviewPage() {
   const { session } = useSession();
   const user = session?.user;
 
-  const [adminUsers, setAdminUsers] = useState<User[] | null>(null);
-  const [adminApps, setAdminApps] = useState<App[] | null>(null);
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [overviewError, setOverviewError] = useState("");
   const [adminEvents, setAdminEvents] = useState<AuditEvent[] | null>(null);
-  const [adminTotp, setAdminTotp] = useState<TotpEntry[] | null>(null);
-  const [adminMailCount, setAdminMailCount] = useState<number | null>(null);
-  const [invites, setInvites] = useState<Invite[] | null>(null);
-  const [sysSettings, setSysSettings] = useState<SystemSettings | null>(null);
-  const [keys, setKeys] = useState<SigningKey[] | null>(null);
+  const [eventsError, setEventsError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const { rows: adminTotp, error: totpError } = useTotpEntries(api.adminTotp);
 
   useEffect(() => {
     if (!user?.isAdmin) return;
-    api.users().then((r) => setAdminUsers(r.users)).catch(() => {});
-    api.apps().then((r) => setAdminApps(r.apps)).catch(() => {});
-    api.events("?limit=6").then((r) => setAdminEvents(r.events)).catch(() => {});
-    api.adminTotp().then((r) => setAdminTotp(r.entries)).catch(() => {});
-    Promise.all([
-      api.mailGrants().catch(() => ({ grants: [] })),
-      api.outlookAccounts().catch(() => ({ accounts: [] })),
-    ]).then(([mRes, oRes]) => {
-      const assignedOutlook = (oRes.accounts || []).filter((i) => (i.userIds?.length ?? 0) > 0).length;
-      setAdminMailCount(mRes.grants.length + assignedOutlook);
-    });
-    api.invites().then((r) => setInvites(r.invites)).catch(() => {});
-    api.registrationSettings().then((r) => setSysSettings(r)).catch(() => {});
-    api.keys().then((r) => setKeys(r.keys)).catch(() => {});
-  }, [user?.id, user?.isAdmin]);
-
-  // Keep shared TOTP codes ticking fresh
-  useEffect(() => {
-    const soonest = adminTotp?.reduce((min, e) => Math.min(min, e.remaining || e.period || 30), 30) ?? 0;
-    if (!soonest) return;
-    const timer = window.setTimeout(() => {
-      api.adminTotp().then((r) => setAdminTotp(r.entries)).catch(() => {});
-    }, soonest * 1000);
-    return () => window.clearTimeout(timer);
-  }, [adminTotp]);
+    let active = true;
+    setOverviewError("");
+    setEventsError("");
+    api.adminOverview()
+      .then((data) => { if (active) setOverview(data); })
+      .catch((err) => { if (active) setOverviewError(errorMessage(err)); });
+    api.events("?limit=6")
+      .then(({ events }) => { if (active) setAdminEvents(events); })
+      .catch((err) => { if (active) setEventsError(errorMessage(err)); });
+    return () => { active = false; };
+  }, [user?.id, user?.isAdmin, attempt]);
 
   if (!session || !user) return null;
 
   const issuer = session.issuer;
-  const pendingInvites = invites?.filter((i) => i.status === "pending").length ?? 0;
-  const activeKeys = keys?.filter((k) => !k.retiredAt).length ?? 0;
-  const regMode = sysSettings?.registration.mode ?? session.registrationMode;
+  const stats = overview?.stats;
+  const regMode = overview?.registrationMode ?? session.registrationMode;
+  const pendingStatus = overviewError ? "读取失败" : "正在加载…";
+  const retry = <button type="button" onClick={() => setAttempt((n) => n + 1)} className="ml-2 font-medium underline">重新加载</button>;
 
   const tiles = [
     {
@@ -234,8 +226,8 @@ export function AdminOverviewPage() {
       href: "/admin/users",
       icon: "users" as IconName,
       title: "用户目录",
-      metric: adminUsers ? adminUsers.length : "—",
-      metricLabel: `位注册成员 (${adminUsers ? adminUsers.filter((u) => u.isAdmin).length : 0} 管理员)`,
+      metric: stats?.userCount ?? "—",
+      metricLabel: stats ? `位注册成员 (${stats.adminCount} 管理员)` : "位注册成员",
       description: "管理账户状态、角色权限与安全重置",
     },
     {
@@ -243,7 +235,7 @@ export function AdminOverviewPage() {
       href: "/admin/apps",
       icon: "apps" as IconName,
       title: "接入应用",
-      metric: adminApps ? adminApps.length : "—",
+      metric: stats?.appCount ?? "—",
       metricLabel: "个 OIDC 客户端",
       description: "配置应用回调地址、访问策略与密钥",
     },
@@ -252,7 +244,7 @@ export function AdminOverviewPage() {
       href: "/admin/mail",
       icon: "inbox" as IconName,
       title: "邮件中台",
-      metric: adminMailCount !== null ? adminMailCount : "—",
+      metric: stats?.assignedMailboxCount ?? "—",
       metricLabel: "个已分配邮箱",
       description: "统一分配收信邮箱与验证码路由规则",
     },
@@ -273,6 +265,7 @@ export function AdminOverviewPage() {
       description="全站用户目录、OIDC 接入应用、邮件中台、共享验证器与安全审计总览。"
     >
       <div className="space-y-6">
+        {overviewError && <Notice>概览统计加载失败。{overviewError}{retry}</Notice>}
         {/* Tier 1: 4-Column Admin Command Deck */}
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {tiles.map((t) => (
@@ -281,10 +274,10 @@ export function AdminOverviewPage() {
         </div>
 
         {/* Tier 2: Admin Bento Workspace */}
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left 7 Cols: Shared TOTP Vault + Live Audit Telemetry */}
           <div className="space-y-6 lg:col-span-7">
-            <SharedTotpOverview entries={adminTotp} />
+            <SharedTotpOverview entries={adminTotp} error={totpError} />
 
             <section className="panel overflow-hidden">
               <header className="flex items-center justify-between gap-3 border-b border-line bg-desk/25 px-5 py-4 sm:px-6">
@@ -307,7 +300,11 @@ export function AdminOverviewPage() {
               </header>
 
               <div className="p-5 sm:p-6">
-                {!adminEvents || adminEvents.length === 0 ? (
+                {eventsError ? (
+                  <Notice>审计记录加载失败。{eventsError}{retry}</Notice>
+                ) : adminEvents === null ? (
+                  <p role="status" className="text-sm text-ink-soft">正在加载审计记录…</p>
+                ) : adminEvents.length === 0 ? (
                   <Empty icon="history">暂无审计事件记录。</Empty>
                 ) : (
                   <div className="relative space-y-3.5 before:absolute before:top-2 before:bottom-2 before:left-[7px] before:w-px before:bg-line">
@@ -375,11 +372,11 @@ export function AdminOverviewPage() {
                   <Copyable value={`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`} label="Discovery" />
                 </div>
 
-                {adminApps && adminApps.length > 0 && (
+                {stats && stats.apps.length > 0 && (
                   <div className="border-t border-line pt-3.5">
-                    <p className="eyebrow mb-2.5">已接入客户端 ({adminApps.length})</p>
+                    <p className="eyebrow mb-2.5">已接入客户端 ({stats.appCount})</p>
                     <div className="space-y-2">
-                      {adminApps.slice(0, 3).map((app) => (
+                      {stats.apps.map((app) => (
                         <div
                           key={app.id}
                           className="flex items-center justify-between gap-2 rounded-xl border border-line bg-desk/30 px-3 py-2"
@@ -421,7 +418,7 @@ export function AdminOverviewPage() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink group-hover:text-stamp">注册与邀请码</p>
                     <p className="mt-0.5 text-xs text-ink-soft">
-                      当前为「{regModeLabel[regMode] ?? regMode}」· {pendingInvites} 个待使用邀请码
+                      当前为「{regModeLabel[regMode] ?? regMode}」· 待使用邀请码 {stats?.pendingInviteCount ?? "—"} 个
                     </p>
                   </div>
                   <Badge tone={regMode === "open" ? "seal" : regMode === "invite" ? "stamp" : "plain"}>
@@ -436,13 +433,15 @@ export function AdminOverviewPage() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink group-hover:text-stamp">SMTP 发信与 xmail 连接</p>
                     <p className="mt-0.5 text-xs text-ink-soft">
-                      SMTP {sysSettings?.smtp.enabled ? "已启用" : "未配置"} · xmail {sysSettings?.xmail.enabled ? "已连接" : "未配置"}
+                      {overview
+                        ? `SMTP ${overview.smtpEnabled ? "已启用" : "未配置"} · xmail ${overview.xmailEnabled ? "已配置" : "未配置"}`
+                        : pendingStatus}
                     </p>
                   </div>
-                  <Badge tone={sysSettings?.smtp.enabled || sysSettings?.xmail.enabled ? "seal" : "plain"}>
-                    {sysSettings?.smtp.enabled && sysSettings?.xmail.enabled
+                  <Badge tone={overview?.smtpEnabled || overview?.xmailEnabled ? "seal" : "plain"}>
+                    {!overview ? "—" : overview.smtpEnabled && overview.xmailEnabled
                       ? "全部就绪"
-                      : sysSettings?.smtp.enabled || sysSettings?.xmail.enabled
+                      : overview.smtpEnabled || overview.xmailEnabled
                         ? "部分启用"
                         : "待配置"}
                   </Badge>
@@ -455,7 +454,7 @@ export function AdminOverviewPage() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink group-hover:text-stamp">JWKS 签名密钥</p>
                     <p className="mt-0.5 text-xs text-ink-soft">
-                      RS256 非对称签名 · {keys ? `${activeKeys} 把可用密钥` : "正在加载…"}
+                      RS256 非对称签名 · {stats ? `${stats.activeSigningKeys} 把可用密钥` : pendingStatus}
                     </p>
                   </div>
                   <Badge tone="seal" dot>

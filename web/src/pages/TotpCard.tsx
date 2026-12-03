@@ -2,13 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { TotpEntry } from "../api";
 import { Icon } from "../components/Icon";
 import { Badge } from "../components/ui";
-import { codeDeadline, codeSecondsLeft } from "../totp";
-
-/** Keep 6–8 digit codes in two balanced groups. */
-export function formatCode(code: string) {
-  const middle = Math.floor(code.length / 2);
-  return `${code.slice(0, middle)} ${code.slice(middle)}`.trim();
-}
+import { codeDeadline, codeSecondsLeft, formatCode } from "../totp";
 
 /** Seconds left drawn as a ring that empties, turning red in the last five seconds. */
 function Countdown({ left, period }: { left: number; period: number }) {

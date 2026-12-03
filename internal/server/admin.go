@@ -11,6 +11,23 @@ import (
 	"xauth/internal/store"
 )
 
+func (s *Server) handleAdminOverview(w http.ResponseWriter, r *http.Request) {
+	stats, err := s.st.AdminOverview(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	reg, err := s.st.Registration(r.Context(), s.defaultRegistration())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"stats": stats, "registrationMode": reg.Mode,
+		"smtpEnabled": s.mailEnabled(), "xmailEnabled": s.xmailClient() != nil,
+	})
+}
+
 func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
 	users, err := s.st.ListUsers(r.Context())
 	if err != nil {

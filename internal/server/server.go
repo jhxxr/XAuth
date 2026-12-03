@@ -177,6 +177,7 @@ func (s *Server) Handler() http.Handler {
 			})
 			r.Route("/admin", func(r chi.Router) {
 				r.Use(s.requireAdmin)
+				r.Get("/overview", s.handleAdminOverview)
 				r.Get("/users", s.handleListUsers)
 				r.Post("/users", s.handleCreateUser)
 				r.Patch("/users/{id}", s.handleUpdateUser)

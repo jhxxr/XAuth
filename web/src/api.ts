@@ -39,6 +39,8 @@ export type Invite = {
 
 export type InviteInfo = { email: string; expiresAt: string };
 
+export type CreateInviteInput = { email?: string; note?: string; expiresInDays?: number; sendEmail?: boolean };
+
 export type RegistrationSettings = { mode: RegistrationMode; inviteVerifyEmail: boolean; mailEnabled: boolean };
 
 export type SMTPSettings = {
@@ -94,6 +96,21 @@ export type App = {
 };
 
 export type AssignedApp = { clientId: string; clientName: string };
+
+export type AdminOverview = {
+  stats: {
+    userCount: number;
+    adminCount: number;
+    appCount: number;
+    assignedMailboxCount: number;
+    pendingInviteCount: number;
+    activeSigningKeys: number;
+    apps: Pick<App, "id" | "name" | "type">[];
+  };
+  registrationMode: RegistrationMode;
+  smtpEnabled: boolean;
+  xmailEnabled: boolean;
+};
 
 export type Endpoints = {
   issuer: string;
@@ -181,9 +198,10 @@ export const api = {
   continueFlow: (id: string) => request<{ redirect: string }>("POST", `/api/flow/${encodeURIComponent(id)}/continue`),
   denyFlow: (id: string) => request<{ redirect: string }>("POST", `/api/flow/${encodeURIComponent(id)}/deny`),
 
+  adminOverview: () => request<AdminOverview>("GET", "/api/admin/overview"),
   users: () => request<{ users: User[] }>("GET", "/api/admin/users"),
   invites: () => request<{ invites: Invite[] }>("GET", "/api/admin/invites"),
-  createInvite: (input: { email: string; note: string; expiresInDays: number; sendEmail: boolean }) =>
+  createInvite: (input: CreateInviteInput = {}) =>
     request<{ invite: Invite; code: string; link: string; emailed: boolean }>("POST", "/api/admin/invites", input),
   revokeInvite: (id: string) => request<{ ok: boolean }>("POST", `/api/admin/invites/${id}/revoke`),
   registrationSettings: () =>

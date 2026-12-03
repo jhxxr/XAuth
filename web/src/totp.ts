@@ -80,3 +80,9 @@ export function codeDeadline(entry: { generatedAt?: number; expiresAt?: number; 
 export function codeSecondsLeft(deadline: number, now: number): number {
   return Math.max(0, Math.ceil((deadline - now) / 1000));
 }
+
+/** Keep 6–8 digit codes in two balanced groups. */
+export function formatCode(code: string) {
+  const middle = Math.floor(code.length / 2);
+  return `${code.slice(0, middle)} ${code.slice(middle)}`.trim();
+}

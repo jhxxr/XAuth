@@ -156,7 +156,7 @@ export function RegisterPage() {
               {code && (
                 <p className="rounded-[10px] border border-line bg-desk/50 px-3.5 py-2.5 text-[0.8125rem] leading-5 text-ink-soft">
                   邀请码 <span className="font-mono text-ink">{code}</span>
-                  {invite?.email ? ` · 已为你保留 ${invite.email}` : " · 未绑定邮箱，不会自动标为已确认"}
+                  {invite?.email ? ` · 已为你保留 ${invite.email}` : " · 请填写你自己的邮箱"}
                   {session.inviteVerifyEmail ? " · 注册后需要验证邮箱" : ""}
                 </p>
               )}

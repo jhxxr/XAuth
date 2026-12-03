@@ -9,9 +9,11 @@ export function useTotpEntries(fetchEntries: () => Promise<{ entries: TotpEntry[
   const [clockSkewSeconds, setClockSkewSeconds] = useState(0);
   const [refreshAt, setRefreshAt] = useState<number | null>(null);
   const generation = useRef(0);
+  const pending = useRef(false);
 
   const load = useCallback(async () => {
     const current = ++generation.current;
+    pending.current = true;
     const startedAt = Date.now();
     try {
       const result = await fetchEntries();
@@ -22,35 +24,42 @@ export function useTotpEntries(fetchEntries: () => Promise<{ entries: TotpEntry[
       setRows(entries);
       setError("");
       // Retry already-expired responses without spinning on a slow connection.
-      setRefreshAt(entries.length ? Math.max(Date.now() + 100, Math.min(...entries.map((entry) => entry.validUntil))) : null);
+      const firstDeadline = entries.reduce((first, entry) => Math.min(first, entry.validUntil), Infinity);
+      setRefreshAt(entries.length ? Math.max(Date.now() + 100, firstDeadline) : null);
     } catch (cause) {
       if (current !== generation.current) return;
       setError(errorMessage(cause));
       setRefreshAt(Date.now() + 3000);
+    } finally {
+      if (current === generation.current) pending.current = false;
     }
   }, [fetchEntries]);
 
-  useEffect(() => {
-    void load();
-    const resume = () => {
-      if (document.visibilityState === "visible") void load();
-    };
-    window.addEventListener("focus", resume);
-    window.addEventListener("online", resume);
-    document.addEventListener("visibilitychange", resume);
-    return () => {
-      generation.current++;
-      window.removeEventListener("focus", resume);
-      window.removeEventListener("online", resume);
-      document.removeEventListener("visibilitychange", resume);
-    };
+  // Resume events and the expiry timer can fire together. Manual reloads
+  // after an edit still supersede any request started before the change.
+  const refreshIfVisible = useCallback(() => {
+    if (!pending.current && document.visibilityState === "visible") void load();
   }, [load]);
 
   useEffect(() => {
+    refreshIfVisible();
+    window.addEventListener("focus", refreshIfVisible);
+    window.addEventListener("online", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      generation.current++;
+      pending.current = false;
+      window.removeEventListener("focus", refreshIfVisible);
+      window.removeEventListener("online", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
+  }, [refreshIfVisible]);
+
+  useEffect(() => {
     if (refreshAt === null) return;
-    const timer = window.setTimeout(() => { void load(); }, Math.max(0, refreshAt - Date.now()));
+    const timer = window.setTimeout(refreshIfVisible, Math.max(0, refreshAt - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [refreshAt, load]);
+  }, [refreshAt, refreshIfVisible]);
 
   const clockWarning = Math.abs(clockSkewSeconds) >= 10
     ? `服务器与此设备的系统时间相差约 ${Math.abs(clockSkewSeconds)} 秒，可能导致验证码被拒绝。请核对两端时间并开启自动校时。`

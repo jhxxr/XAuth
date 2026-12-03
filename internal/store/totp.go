@@ -140,60 +140,17 @@ func (s *Store) TotpEntryByID(ctx context.Context, id, userID string, admin bool
 	return e, nil
 }
 
+const totpEntryCols = `e.id, COALESCE(e.owner_user_id, ''), e.name, e.issuer, e.account_name,
+	e.digits, e.period, e.algorithm, e.note, e.created_by, e.created_at, e.updated_at`
+
 func (s *Store) totpByID(ctx context.Context, id string) (*TotpEntry, error) {
 	row := s.db.QueryRowContext(ctx,
-		`SELECT id, COALESCE(owner_user_id, ''), name, issuer, account_name, digits, period, algorithm, note, created_by, created_at, updated_at
-		 FROM totp_entries WHERE id = ?`, id)
+		"SELECT "+totpEntryCols+" FROM totp_entries e WHERE e.id = ?", id)
 	e, err := scanTotp(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return e, err
-}
-
-// ListSharedTotp returns every admin-owned entry, with its grants.
-func (s *Store) ListSharedTotp(ctx context.Context) ([]TotpEntry, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, COALESCE(owner_user_id, ''), name, issuer, account_name, digits, period, algorithm, note, created_by, created_at, updated_at
-		 FROM totp_entries WHERE owner_user_id IS NULL ORDER BY name, id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out, err := scanTotps(rows)
-	if err != nil {
-		return nil, err
-	}
-	for i := range out {
-		out[i].Shared = true
-		out[i].UserIDs, err = s.totpGrantUsers(ctx, out[i].ID)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
-// ListUserTotp returns the shared entries granted to the user and the user's own entries.
-func (s *Store) ListUserTotp(ctx context.Context, userID string) ([]TotpEntry, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT e.id, COALESCE(e.owner_user_id, ''), e.name, e.issuer, e.account_name, e.digits, e.period, e.algorithm, e.note, e.created_by, e.created_at, e.updated_at
-		 FROM totp_entries e
-		 WHERE e.owner_user_id = ?
-		    OR (e.owner_user_id IS NULL AND EXISTS (SELECT 1 FROM totp_grants g WHERE g.entry_id = e.id AND g.user_id = ?))
-		 ORDER BY e.owner_user_id IS NULL DESC, e.name, e.id`, userID, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out, err := scanTotps(rows)
-	if err != nil {
-		return nil, err
-	}
-	for i := range out {
-		out[i].Shared = out[i].OwnerUserID == ""
-	}
-	return out, nil
 }
 
 // SetTotpGrants replaces who may use a shared entry. Unknown users are rejected.
@@ -251,38 +208,44 @@ func (s *Store) SetTotpGrants(ctx context.Context, entryID string, userIDs []str
 	return tx.Commit()
 }
 
+// Read the key, ciphertext and visibility from the same snapshot. An empty
+// vault needs no key, and listing codes never creates one.
+const totpCodeSelect = "SELECT " + totpEntryCols + `, e.secret_encrypted, (SELECT value FROM settings WHERE key = ?), `
+
 // TotpCodes generates the current code for every entry the user may see.
 func (s *Store) TotpCodes(ctx context.Context, userID string) ([]TotpCode, error) {
-	entries, err := s.ListUserTotp(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	return s.codesFor(ctx, entries)
+	return s.queryTotpCodes(ctx, totpCodeSelect+`NULL FROM totp_entries e
+		WHERE e.owner_user_id = ?
+		   OR (e.owner_user_id IS NULL AND e.id IN (SELECT entry_id FROM totp_grants WHERE user_id = ?))
+		ORDER BY e.owner_user_id IS NULL DESC, e.name, e.id`, TOTPKeySetting, userID, userID)
 }
 
 // SharedTotpCodes generates codes for every shared entry. Admin only.
 func (s *Store) SharedTotpCodes(ctx context.Context) ([]TotpCode, error) {
-	entries, err := s.ListSharedTotp(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return s.codesFor(ctx, entries)
+	return s.queryTotpCodes(ctx, totpCodeSelect+`(
+		SELECT json_group_array(user_id ORDER BY user_id) FROM totp_grants WHERE entry_id = e.id
+	) FROM totp_entries e WHERE e.owner_user_id IS NULL ORDER BY e.name, e.id`, TOTPKeySetting)
 }
 
-func (s *Store) codesFor(ctx context.Context, entries []TotpEntry) ([]TotpCode, error) {
-	if len(entries) == 0 {
-		return []TotpCode{}, nil
-	}
-	key, err := s.TOTPKey(ctx)
+func (s *Store) queryTotpCodes(ctx context.Context, query string, args ...any) ([]TotpCode, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	now := s.now()
-	out := make([]TotpCode, 0, len(entries))
-	for _, e := range entries {
-		var sealed []byte
-		if err := s.db.QueryRowContext(ctx, "SELECT secret_encrypted FROM totp_entries WHERE id = ?", e.ID).Scan(&sealed); err != nil {
+	out := []TotpCode{}
+	for rows.Next() {
+		var sealed, key sql.RawBytes
+		var grants sql.NullString
+		e, err := scanTotp(rows, &sealed, &key, &grants)
+		if err != nil {
 			return nil, err
+		}
+		if grants.Valid {
+			if err := jsonUnmarshal(grants.String, &e.UserIDs); err != nil {
+				return nil, err
+			}
 		}
 		plain, err := totp.Decrypt(key, sealed)
 		if err != nil {
@@ -293,11 +256,11 @@ func (s *Store) codesFor(ctx context.Context, entries []TotpEntry) ([]TotpCode, 
 			return nil, err
 		}
 		out = append(out, TotpCode{
-			Entry: e, Code: code, Remaining: totp.RemainingSeconds(e.Period, now),
+			Entry: *e, Code: code, Remaining: totp.RemainingSeconds(e.Period, now),
 			GeneratedAt: now, ExpiresAt: totp.ExpiresAt(e.Period, now),
 		})
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 func (s *Store) totpOwner(ctx context.Context, id string) (string, error) {
@@ -336,26 +299,14 @@ type totpScanner interface {
 	Scan(dest ...any) error
 }
 
-func scanTotp(row totpScanner) (*TotpEntry, error) {
+func scanTotp(row totpScanner, extra ...any) (*TotpEntry, error) {
 	var e TotpEntry
 	var created, updated int64
-	err := row.Scan(&e.ID, &e.OwnerUserID, &e.Name, &e.Issuer, &e.AccountName, &e.Digits, &e.Period, &e.Algorithm, &e.Note, &e.CreatedBy, &created, &updated)
-	if err != nil {
+	fields := []any{&e.ID, &e.OwnerUserID, &e.Name, &e.Issuer, &e.AccountName, &e.Digits, &e.Period, &e.Algorithm, &e.Note, &e.CreatedBy, &created, &updated}
+	if err := row.Scan(append(fields, extra...)...); err != nil {
 		return nil, err
 	}
 	e.CreatedAt, e.UpdatedAt = fromUnix(created), fromUnix(updated)
 	e.Shared = e.OwnerUserID == ""
 	return &e, nil
-}
-
-func scanTotps(rows *sql.Rows) ([]TotpEntry, error) {
-	out := []TotpEntry{}
-	for rows.Next() {
-		e, err := scanTotp(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, *e)
-	}
-	return out, rows.Err()
 }
