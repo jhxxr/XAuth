@@ -86,7 +86,7 @@ function AvatarEditor({ user }: { user: User }) {
         }}
         onDrop={drop}
         className={`flex flex-wrap items-center gap-4 rounded-xl border border-dashed p-3.5 transition-colors ${
-          dragging ? "border-stamp bg-stamp/[0.05]" : "border-line-strong bg-white/60"
+          dragging ? "border-stamp bg-stamp/[0.06]" : "border-line-strong bg-surface/75"
         }`}
       >
         <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-desk">
@@ -428,8 +428,8 @@ export function SettingsPage() {
   const user = session?.user;
   if (!user) return null;
   return (
-    <AppShell title="用户设置" description="管理你的资料、登录方式和已授权的应用。">
-      <div className="mx-auto max-w-3xl space-y-5">
+    <AppShell title="用户设置" description="管理你的资料、登录方式和已授权的应用。" width="narrow">
+      <div className="space-y-5">
         <ProfileForm user={user} />
         <VerifyEmail />
         <PasswordForm />

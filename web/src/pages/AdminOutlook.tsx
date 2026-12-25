@@ -186,12 +186,12 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
             onClick={() => changeGroup(0)}
             className={`inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors ${
               activeGroupId === 0
-                ? "border-ink bg-ink text-paper shadow-xs"
-                : "border-line bg-white text-ink-soft hover:border-line-strong hover:text-ink"
+                ? "border-primary bg-primary text-primary-ink shadow-xs"
+                : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink"
             }`}
           >
             <span>全部邮箱</span>
-            <span className={`rounded-full px-1.5 py-0.5 text-[0.6875rem] tabular-nums ${activeGroupId === 0 ? "bg-white/20 text-white" : "bg-ink/[0.06] text-ink-soft"}`}>
+            <span className={`rounded-full px-1.5 py-0.5 text-[0.6875rem] tabular-nums ${activeGroupId === 0 ? "bg-white/20 text-primary-ink" : "bg-ink/[0.06] text-ink-soft"}`}>
               {accounts?.length ?? 0}
             </span>
           </button>
@@ -206,7 +206,7 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
                 className={`inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors ${
                   active
                     ? "border-stamp bg-stamp/[0.08] text-stamp shadow-xs"
-                    : "border-line bg-white text-ink-soft hover:border-line-strong hover:text-ink"
+                    : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink"
                 }`}
               >
                 <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: g.color || "#666666" }} />
@@ -384,7 +384,7 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
                       </div>
                     </td>
                     <td>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-0.5 text-xs font-medium text-ink-soft">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-soft">
                         <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: acc.groupColor || "#666666" }} />
                         {acc.groupName || "默认分组"}
                       </span>
@@ -410,7 +410,7 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
                         >
                           <span className="flex -space-x-1.5">
                             {assignedUsers.slice(0, 3).map((u) => (
-                              <span key={u.id} className="rounded-full ring-2 ring-white">
+                              <span key={u.id} className="rounded-full ring-2 ring-paper">
                                 <Avatar text={u.name || u.email} src={u.avatarUrl} size="sm" tone="plain" />
                               </span>
                             ))}

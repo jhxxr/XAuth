@@ -64,7 +64,7 @@ function AppFields({ v, set, typeLocked }: { v: FormValues; set: (p: Partial<For
         <TextArea label="退出后跳转地址" value={v.logouts} onChange={(e) => set({ logouts: e.target.value })} spellCheck={false} hint="选填，每行一个。应用调用退出接口后，XAuth 只会跳回这些地址。" />
       </FormBlock>
       <FormBlock title="访问控制">
-        <div className="rounded-xl border border-line bg-white/60 p-3.5">
+        <div className="rounded-xl border border-line bg-surface/75 p-3.5">
           <Check label="允许刷新令牌" description="应用请求 offline_access 时签发刷新令牌，用户无需反复登录。" checked={v.allowRefresh} onChange={(allowRefresh) => set({ allowRefresh })} />
         </div>
         <fieldset>
@@ -147,7 +147,7 @@ export function SecretDialog({ app, secret, onClose }: { app: App | null; secret
     >
       <div className="space-y-4">
         <Notice tone="info">密钥只显示这一次。关闭后无法再查看，只能重新生成。</Notice>
-        <div className="space-y-4 rounded-xl border border-line bg-white p-4 shadow-xs">
+        <div className="space-y-4 rounded-xl border border-line bg-surface p-4 shadow-xs">
           <div>
             <p className="eyebrow mb-1.5">客户端 ID</p>
             <Copyable value={app?.id ?? ""} label="客户端 ID" wrap />

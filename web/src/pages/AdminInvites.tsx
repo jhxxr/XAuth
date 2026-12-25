@@ -3,7 +3,7 @@ import { api, errorMessage, type CreateInviteInput, type Invite } from "../api";
 import { Dialog, useToast } from "../components/Dialog";
 import { AppShell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Badge, Button, Check, Copyable, Field, GroupLabel, Notice } from "../components/ui";
+import { Badge, Button, Check, Copyable, Field, GroupLabel, Notice, TableSkeleton } from "../components/ui";
 import { Link } from "../router";
 import { formatDate } from "../session";
 
@@ -97,12 +97,28 @@ export function AdminInvitesPage() {
     >
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
 
-      <div className="mb-4 text-sm text-ink-soft">
-        <Link href="/admin/settings" className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
-          打开系统设置
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {invites && (
+            <>
+              <Badge tone="seal" dot>待使用 {invites.filter((i) => i.status === "pending").length}</Badge>
+              <Badge>已使用 {invites.filter((i) => i.status === "used").length}</Badge>
+              <Badge>共 {invites.length} 条</Badge>
+            </>
+          )}
+        </div>
+        <Link
+          href="/admin/settings"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[0.8125rem] font-semibold text-ink shadow-xs transition-colors hover:bg-surface-hover"
+        >
+          <Icon name="settings" className="size-3.5 text-ink-soft" />
+          注册策略设置
         </Link>
       </div>
       <div className="space-y-6">
+        {!invites && !error ? (
+          <TableSkeleton rows={5} />
+        ) : (
         <section className="panel overflow-hidden">
           <header className="flex items-start gap-3.5 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
             <div className="min-w-0 flex-1">
@@ -149,6 +165,7 @@ export function AdminInvitesPage() {
             )}
           </div>
         </section>
+        )}
       </div>
 
       <Dialog
@@ -248,7 +265,7 @@ function CreateInviteForm({
       </div>
       <Field label="留言" name="note" maxLength={200} autoComplete="off" hint="选填。会写入邀请邮件，方便对方确认来源。" />
       {email.trim() && (
-        <div className="rounded-xl border border-line bg-white/70 px-3.5 py-3">
+        <div className="rounded-xl border border-line bg-surface/75 px-3.5 py-3">
           <Check
             label="发送邀请邮件"
             description={mailEnabled ? "把邀请码和注册链接发送到限定邮箱。" : "当前未配置 SMTP，请复制邀请码或链接发给对方。"}

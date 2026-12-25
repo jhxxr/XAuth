@@ -5,10 +5,10 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-ink text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_2px_rgb(27_35_64/0.28)] hover:bg-[#29335c] disabled:bg-ink-soft",
-  secondary: "border border-line-strong bg-white text-ink shadow-xs hover:border-[#a9aea3] hover:bg-[#fafaf7]",
-  ghost: "text-ink-soft hover:bg-ink/[0.05] hover:text-ink",
-  danger: "border border-void/30 bg-white text-void shadow-xs hover:border-void/55 hover:bg-void/[0.04]",
+  primary: "bg-primary text-primary-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(10_14_30/0.25)] hover:bg-primary-hover disabled:opacity-55",
+  secondary: "border border-line-strong bg-surface text-ink shadow-xs hover:border-ink-faint/60 hover:bg-surface-hover",
+  ghost: "text-ink-soft hover:bg-ink/[0.06] hover:text-ink",
+  danger: "border border-void/30 bg-surface text-void shadow-xs hover:border-void/55 hover:bg-void/[0.07]",
 };
 
 const sizes: Record<Size, string> = {
@@ -40,15 +40,39 @@ export function Button({
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string };
 
-export function Field({ label, hint, error, className = "", ...rest }: FieldProps) {
+export function Field({ label, hint, error, type, className = "", ...rest }: FieldProps) {
   const id = useId();
   const note = error || hint ? `${id}-note` : undefined;
+  const isPassword = type === "password";
+  const [shown, setShown] = useState(false);
+
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 block text-[0.8125rem] font-medium text-ink">
         {label}
       </label>
-      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={note} className="field" {...rest} />
+      <div className="relative">
+        <input
+          id={id}
+          type={isPassword && shown ? "text" : type}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={note}
+          className={`field ${isPassword ? "!pr-10" : ""}`}
+          {...rest}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => setShown((v) => !v)}
+            aria-label={shown ? "隐藏密码" : "显示密码"}
+            title={shown ? "隐藏密码" : "显示密码"}
+            className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-md text-ink-faint transition-colors hover:bg-ink/[0.06] hover:text-ink"
+          >
+            <Icon name={shown ? "eyeOff" : "eye"} className="size-4" />
+          </button>
+        )}
+      </div>
       {note && (
         <p id={note} className={`mt-1.5 flex items-center gap-1.5 text-[0.8125rem] ${error ? "text-void" : "text-ink-soft"}`}>
           {error && <Icon name="alert" className="size-3.5" />}
@@ -82,27 +106,44 @@ type CheckProps = { label: string; description?: string; checked: boolean; onCha
 
 export function Check({ label, description, checked, onChange, disabled }: CheckProps) {
   return (
-    <label className={`flex gap-3 ${disabled ? "opacity-55" : "cursor-pointer"}`}>
-      <input
-        type="checkbox"
-        className="mt-0.5 size-4 shrink-0 accent-ink"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span>
+    <label className={`flex items-start gap-3 ${disabled ? "opacity-55" : "cursor-pointer"}`}>
+      <span className="relative mt-0.5 inline-flex shrink-0">
+        <input
+          type="checkbox"
+          className="peer sr-only"
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <span
+          aria-hidden="true"
+          className={`grid size-4 place-items-center rounded-[5px] border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stamp ${
+            checked
+              ? "border-primary bg-primary text-primary-ink shadow-xs"
+              : "border-line-strong bg-surface hover:border-ink-faint"
+          }`}
+        >
+          {checked && <Icon name="check" className="size-3" strokeWidth={2.75} />}
+        </span>
+      </span>
+      <span className="min-w-0">
         <span className="block text-sm font-medium">{label}</span>
-        {description && <span className="mt-0.5 block text-[0.8125rem] text-ink-soft">{description}</span>}
+        {description && <span className="mt-0.5 block text-[0.8125rem] leading-5 text-ink-soft">{description}</span>}
       </span>
     </label>
   );
 }
 
-export function Notice({ tone = "error", children }: { tone?: "error" | "info"; children: ReactNode }) {
-  const style = tone === "error" ? "border-void/25 bg-void/[0.05] text-void" : "border-line bg-desk/60 text-ink";
+export function Notice({ tone = "error", children }: { tone?: "error" | "info" | "success"; children: ReactNode }) {
+  const style = {
+    error: "border-void/25 bg-void/[0.06] text-void",
+    info: "border-line bg-surface-subtle text-ink",
+    success: "border-seal/25 bg-seal/[0.07] text-seal",
+  }[tone];
+  const icon: IconName = tone === "error" ? "alert" : tone === "success" ? "check" : "info";
   return (
     <div role={tone === "error" ? "alert" : "status"} className={`flex items-start gap-2.5 rounded-[10px] border px-3.5 py-2.5 text-sm leading-5 ${style}`}>
-      <Icon name={tone === "error" ? "alert" : "info"} className={`mt-0.5 size-4 ${tone === "error" ? "" : "text-ink-soft"}`} />
+      <Icon name={icon} className={`mt-0.5 size-4 ${tone === "info" ? "text-ink-soft" : ""}`} />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -121,7 +162,7 @@ export function Copyable({ value, label, wrap }: { value: string; label: string;
     }
   };
   return (
-    <div className="flex min-w-0 items-center gap-1 rounded-lg border border-line bg-white/80 py-1 pr-1 pl-2.5">
+    <div className="flex min-w-0 items-center gap-1 rounded-lg border border-line bg-surface-subtle/85 py-1 pr-1 pl-2.5 transition-colors hover:border-line-strong">
       <code className={`min-w-0 flex-1 font-mono text-[0.71875rem] text-ink ${wrap ? "break-all" : "truncate"}`} title={value}>
         {value}
       </code>
@@ -130,7 +171,7 @@ export function Copyable({ value, label, wrap }: { value: string; label: string;
         onClick={copy}
         aria-label={`复制${label}`}
         title={copied ? "已复制" : "复制"}
-        className={`grid size-7 shrink-0 place-items-center rounded-md transition-colors ${copied ? "bg-seal/10 text-seal" : "text-ink-soft hover:bg-ink/[0.06] hover:text-ink"}`}
+        className={`grid size-7 shrink-0 place-items-center rounded-md transition-colors ${copied ? "bg-seal/12 text-seal" : "text-ink-soft hover:bg-ink/[0.06] hover:text-ink"}`}
       >
         <Icon name={copied ? "check" : "copy"} className="size-3.5" />
         <span aria-live="polite" className="sr-only">
@@ -142,11 +183,13 @@ export function Copyable({ value, label, wrap }: { value: string; label: string;
 }
 
 /** A small rounded square holding an icon, used to anchor section headers and list rows. */
-export function IconTile({ name, tone = "plain" }: { name: IconName; tone?: "plain" | "stamp" | "seal" }) {
+export function IconTile({ name, tone = "plain" }: { name: IconName; tone?: "plain" | "stamp" | "seal" | "void" | "amber" }) {
   const style = {
-    plain: "border-line bg-white text-ink-soft",
-    stamp: "border-stamp/20 bg-stamp/[0.06] text-stamp",
-    seal: "border-seal/20 bg-seal/[0.07] text-seal",
+    plain: "border-line bg-surface text-ink-soft",
+    stamp: "border-stamp/20 bg-stamp/[0.07] text-stamp",
+    seal: "border-seal/20 bg-seal/[0.08] text-seal",
+    void: "border-void/25 bg-void/[0.07] text-void",
+    amber: "border-amber/25 bg-amber/[0.09] text-amber",
   }[tone];
   return (
     <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-[10px] border shadow-xs ${style}`}>
@@ -155,15 +198,16 @@ export function IconTile({ name, tone = "plain" }: { name: IconName; tone?: "pla
   );
 }
 
-type BadgeTone = "plain" | "ink" | "seal" | "void" | "stamp";
+type BadgeTone = "plain" | "ink" | "seal" | "void" | "stamp" | "amber";
 
 export function Badge({ children, tone = "plain", dot }: { children: ReactNode; tone?: BadgeTone; dot?: boolean }) {
   const style = {
-    plain: "border-line bg-white text-ink-soft",
+    plain: "border-line bg-surface text-ink-soft",
     ink: "border-ink/15 bg-ink/[0.06] text-ink",
-    seal: "border-seal/20 bg-seal/[0.07] text-seal",
-    void: "border-void/20 bg-void/[0.06] text-void",
-    stamp: "border-stamp/20 bg-stamp/[0.07] text-stamp",
+    seal: "border-seal/25 bg-seal/[0.08] text-seal",
+    void: "border-void/25 bg-void/[0.07] text-void",
+    stamp: "border-stamp/25 bg-stamp/[0.08] text-stamp",
+    amber: "border-amber/25 bg-amber/[0.09] text-amber",
   }[tone];
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-[0.1875rem] text-[0.71875rem] leading-none font-medium whitespace-nowrap ${style}`}>
@@ -195,7 +239,7 @@ export function ListRow({ icon, title, meta, badge, action }: ListRowProps) {
 /** A quiet placeholder for an empty list. */
 export function Empty({ icon = "info", children }: { icon?: IconName; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong bg-desk/35 px-4 py-3.5 text-[0.8125rem] leading-5 text-ink-soft">
+    <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong bg-surface-subtle/60 px-4 py-3.5 text-[0.8125rem] leading-5 text-ink-soft">
       <Icon name={icon} className="size-4 text-ink-faint" />
       <div className="min-w-0">{children}</div>
     </div>
@@ -207,13 +251,29 @@ export function EmptyState({ icon, title, description, action }: { icon: IconNam
   return (
     <div className="panel flex flex-col items-center px-6 py-14 text-center">
       <span aria-hidden="true" className="relative grid size-14 place-items-center">
-        <span className="absolute inset-0 rounded-2xl border border-line bg-white shadow-xs" />
-        <span className="absolute -inset-2 rounded-[1.25rem] border border-dashed border-line" />
+        <span className="absolute -inset-3.5 rounded-[1.5rem] border border-dashed border-line/70" />
+        <span className="absolute -inset-1.5 rounded-[1.125rem] border border-line bg-surface-subtle/60" />
+        <span className="absolute inset-0 rounded-2xl border border-line bg-surface shadow-xs" />
         <Icon name={icon} className="relative size-6 text-ink-soft" />
       </span>
-      <p className="mt-6 text-[0.9375rem] font-semibold">{title}</p>
+      <p className="mt-7 text-[0.9375rem] font-semibold">{title}</p>
       {description && <p className="mt-1.5 max-w-sm text-[0.8125rem] leading-5 text-ink-soft">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+/** Pulsing placeholder rows while a table or card list loads. */
+export function TableSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="panel divide-y divide-line/70" aria-busy="true">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} aria-hidden="true" className="flex items-center gap-4 px-5 py-4">
+          <span className="skeleton h-3.5 w-1/4" />
+          <span className="skeleton h-3 w-1/6" />
+          <span className="skeleton ml-auto h-3 w-16" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -223,14 +283,14 @@ type SegmentedProps<T extends string> = { options: [T, string][]; value: T; onCh
 /** A pill switcher for filters and views. */
 export function Segmented<T extends string>({ options, value, onChange, label }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[11px] border border-line bg-desk/70 p-[3px] [scrollbar-width:none]">
+    <div role="group" aria-label={label} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[11px] border border-line bg-surface-subtle p-[3px] [scrollbar-width:none]">
       {options.map(([v, text]) => (
         <button
           key={v}
           type="button"
           aria-pressed={value === v}
           onClick={() => onChange(v)}
-          className="h-7 shrink-0 rounded-lg px-3 text-[0.8125rem] font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink aria-pressed:bg-white aria-pressed:text-ink aria-pressed:shadow-[0_0_0_1px_var(--color-line),0_1px_2px_rgb(27_35_64/0.08)]"
+          className="h-7 shrink-0 rounded-lg px-3 text-[0.8125rem] font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-[0_0_0_1px_var(--color-line),var(--shadow-xs)]"
         >
           {text}
         </button>
@@ -265,13 +325,13 @@ type SectionProps = {
 export function Section({ title, description, icon, action, footer, onSubmit, children }: SectionProps) {
   const body = (
     <>
-      <div className="px-5 pt-4 pb-5 sm:px-6 sm:pb-6">{children}</div>
-      {footer && <div className="flex flex-wrap items-center justify-end gap-3 rounded-b-[13px] border-t border-line bg-desk/40 px-5 py-3 sm:px-6">{footer}</div>}
+      <div className="px-5 pt-5 pb-5 sm:px-6 sm:pb-6">{children}</div>
+      {footer && <div className="flex flex-wrap items-center justify-end gap-3 rounded-b-[13px] border-t border-line bg-surface-subtle/75 px-5 py-3 sm:px-6">{footer}</div>}
     </>
   );
   return (
     <section className="panel">
-      <header className="flex items-start gap-3.5 px-5 pt-5 sm:px-6 sm:pt-6">
+      <header className="flex items-start gap-3.5 border-b border-line/70 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
         {icon && <IconTile name={icon} />}
         <div className="min-w-0 flex-1">
           <h2 className="text-[0.9375rem] leading-6 font-semibold">{title}</h2>
@@ -305,7 +365,10 @@ export function Avatar({
     return <img src={src} alt="" aria-hidden="true" className={`shrink-0 rounded-full border border-line bg-desk object-cover ${box}`} />;
   }
   const text = { sm: "text-[0.6875rem]", md: "text-[0.75rem]", lg: "text-sm" }[size];
-  const t = tone === "ink" ? "bg-gradient-to-br from-[#2e3a6b] to-ink text-paper" : "border border-line bg-white text-ink-soft";
+  const t =
+    tone === "ink"
+      ? "bg-gradient-to-br from-[#2d3a6e] to-[#141b33] text-[#fcfcfa] dark:from-[#7c64f0] dark:to-[#4c38b5] dark:text-white"
+      : "border border-line bg-surface text-ink-soft";
   return (
     <span aria-hidden="true" className={`display grid shrink-0 place-items-center rounded-full ${box} ${text} ${t}`}>
       {label.slice(0, 1).toUpperCase()}
@@ -325,11 +388,11 @@ export function RadioCard({ name, checked, onChange, title, description, icon, d
   return (
     <label
       className={`relative flex gap-3 rounded-xl border p-3.5 transition-[border-color,box-shadow,background-color] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-stamp ${
-        checked ? "border-stamp/50 bg-white shadow-[0_0_0_3px_rgb(90_63_192/0.1)]" : "border-line bg-white/60 hover:border-line-strong hover:bg-white"
+        checked ? "border-stamp/55 bg-surface shadow-[0_0_0_3px_var(--color-ring-stamp)]" : "border-line bg-surface/60 hover:border-line-strong hover:bg-surface"
       } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
     >
       <input type="radio" name={name} className="sr-only" checked={checked} disabled={disabled} onChange={onChange} />
-      <span aria-hidden="true" className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${checked ? "border-stamp bg-stamp" : "border-line-strong bg-white"}`}>
+      <span aria-hidden="true" className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${checked ? "border-stamp bg-stamp" : "border-line-strong bg-surface"}`}>
         {checked && <span className="size-1.5 rounded-full bg-white" />}
       </span>
       <span className="min-w-0 flex-1">
@@ -351,8 +414,8 @@ export function UserChecklist({ users, selected, onChange }: { users: ChecklistU
   const shown = users.filter((u) => `${u.name} ${u.email}`.toLowerCase().includes(q.trim().toLowerCase()));
   const all = users.length > 0 && users.every((u) => selected.includes(u.id));
   return (
-    <div className="overflow-hidden rounded-xl border border-line-strong bg-white shadow-xs">
-      <div className="flex items-center gap-2 border-b border-line bg-desk/40 px-2.5 py-2">
+    <div className="overflow-hidden rounded-xl border border-line-strong bg-surface shadow-xs">
+      <div className="flex items-center gap-2 border-b border-line bg-surface-subtle/80 px-2.5 py-2">
         <div className="relative min-w-0 flex-1">
           <Icon name="search" className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-ink-faint" />
           <input
@@ -361,7 +424,7 @@ export function UserChecklist({ users, selected, onChange }: { users: ChecklistU
             onChange={(e) => setQ(e.target.value)}
             placeholder="筛选用户"
             aria-label="筛选用户"
-            className="h-7 w-full rounded-md bg-transparent pr-2 pl-7 text-[0.8125rem] outline-none placeholder:text-ink-faint focus:bg-white"
+            className="h-7 w-full rounded-md bg-transparent pr-2 pl-7 text-[0.8125rem] outline-none placeholder:text-ink-faint focus:bg-surface"
           />
         </div>
         <span className="shrink-0 text-[0.75rem] text-ink-soft tabular-nums">
@@ -370,7 +433,7 @@ export function UserChecklist({ users, selected, onChange }: { users: ChecklistU
         <button
           type="button"
           onClick={() => onChange(all ? [] : users.map((u) => u.id))}
-          className="shrink-0 rounded-md px-2 py-1 text-[0.75rem] font-medium text-stamp hover:bg-stamp/[0.07]"
+          className="shrink-0 rounded-md px-2 py-1 text-[0.75rem] font-medium text-stamp hover:bg-stamp/[0.08]"
         >
           {all ? "清空" : "全选"}
         </button>
@@ -381,10 +444,10 @@ export function UserChecklist({ users, selected, onChange }: { users: ChecklistU
         {shown.map((u) => {
           const on = selected.includes(u.id);
           return (
-            <label key={u.id} className={`flex cursor-pointer items-center gap-3 px-3 py-2 transition-colors ${on ? "bg-stamp/[0.04]" : "hover:bg-desk/40"}`}>
+            <label key={u.id} className={`flex cursor-pointer items-center gap-3 px-3 py-2 transition-colors ${on ? "bg-stamp/[0.06]" : "hover:bg-surface-subtle/70"}`}>
               <input
                 type="checkbox"
-                className="size-4 shrink-0 accent-ink"
+                className="size-4 shrink-0 accent-stamp"
                 checked={on}
                 onChange={(e) => onChange(e.target.checked ? [...selected, u.id] : selected.filter((id) => id !== u.id))}
               />

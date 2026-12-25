@@ -32,7 +32,7 @@ export function LogoutPage() {
     }
   };
 
-  const link = "inline-block text-sm font-semibold underline decoration-line underline-offset-4 hover:decoration-ink";
+  const link = "inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp";
 
   return (
     <Centered>

@@ -30,7 +30,7 @@ function StarIcon({ filled, className = "size-4" }: { filled?: boolean; classNam
   );
 }
 
-const starOn = "text-[#c98a12]";
+const starOn = "text-amber";
 
 /** A copy button for a verification code, with a visible "copied" state. */
 function CopyCode({ value }: { value: string }) {
@@ -377,7 +377,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
                 target="_blank"
                 rel="noreferrer"
                 title={sv.note || sv.loginUrl}
-                className="group inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-[0.8125rem] font-medium text-ink shadow-xs transition-colors hover:border-stamp/35 hover:text-stamp"
+                className="group inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink shadow-xs transition-colors hover:border-stamp/35 hover:text-stamp"
               >
                 <Icon name="link" className="size-3.5 text-ink-faint transition-colors group-hover:text-stamp" />
                 <span>{sv.name}</span>
@@ -403,9 +403,9 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
 
       {/* Latest verification code banner */}
       {code?.code ? (
-        <div className="rounded-[14px] border border-stamp/25 bg-gradient-to-br from-stamp/[0.08] via-stamp/[0.035] to-transparent p-4 shadow-xs sm:px-5">
+        <div className="rounded-[14px] border border-stamp/30 bg-gradient-to-br from-stamp/[0.09] via-stamp/[0.04] to-transparent p-4 shadow-xs sm:px-5">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <span aria-hidden="true" className="hidden size-11 shrink-0 place-items-center rounded-xl border border-stamp/20 bg-white text-stamp shadow-xs @md:grid">
+            <span aria-hidden="true" className="hidden size-11 shrink-0 place-items-center rounded-xl border border-stamp/20 bg-surface text-stamp shadow-xs @md:grid">
               <Icon name="shield" className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -419,7 +419,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
           </div>
         </div>
       ) : codeLoading ? (
-        <div className="flex items-center gap-2.5 rounded-[14px] border border-dashed border-line-strong bg-desk/35 px-4 py-3 text-[0.8125rem] text-ink-soft">
+        <div className="flex items-center gap-2.5 rounded-[14px] border border-dashed border-line-strong bg-surface-subtle/60 px-4 py-3 text-[0.8125rem] text-ink-soft">
           <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" aria-hidden="true" />
           正在检查最新验证码...
         </div>
@@ -427,7 +427,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
 
       <div className="panel overflow-hidden">
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-desk/30 px-3 py-2.5 sm:px-4">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-subtle/65 px-3 py-2.5 sm:px-4">
           <div className="relative min-w-0 flex-1 basis-56">
             <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
             <input
@@ -482,7 +482,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
                   aria-pressed={filterStarred}
                   onClick={() => setFilterStarred((cur) => !cur)}
                   className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border px-3 text-[0.8125rem] font-medium transition-colors ${
-                    filterStarred ? "border-[#c98a12]/35 bg-[#c98a12]/[0.08] text-[#8a5d06]" : "border-line bg-white text-ink-soft hover:text-ink"
+                    filterStarred ? "border-amber/35 bg-amber/[0.1] text-amber" : "border-line bg-surface text-ink-soft hover:text-ink"
                   }`}
                 >
                   <StarIcon filled={filterStarred} className={`size-3.5 ${filterStarred ? starOn : ""}`} />
@@ -527,10 +527,10 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
                     data-mail-item
                     className={`group relative transition-colors ${
                       active
-                        ? "bg-stamp/[0.055] before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-stamp"
+                        ? "bg-stamp/[0.07] before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-stamp"
                         : !item.isRead
-                          ? "bg-white hover:bg-desk/40"
-                          : "hover:bg-desk/40"
+                          ? "bg-surface hover:bg-surface-hover/60"
+                          : "hover:bg-surface-hover/50"
                     }`}
                   >
                     <button
@@ -589,7 +589,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
                         <button
                           type="button"
                           onClick={(e) => void toggleStar(e, item)}
-                          className={`grid size-7 place-items-center rounded-md transition-colors hover:bg-ink/[0.05] ${item.isStarred ? starOn : "text-ink-faint hover:text-[#c98a12]"}`}
+                          className={`grid size-7 place-items-center rounded-md transition-colors hover:bg-ink/[0.05] ${item.isStarred ? starOn : "text-ink-faint hover:text-amber"}`}
                           aria-label={item.isStarred ? "取消星标" : "标记星标"}
                           aria-pressed={item.isStarred}
                         >
@@ -642,7 +642,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
             ) : (
               <div className="m-auto flex flex-col items-center px-6 py-16 text-center">
                 <span aria-hidden="true" className="relative grid size-14 place-items-center">
-                  <span className="absolute inset-0 rounded-2xl border border-line bg-white shadow-xs" />
+                  <span className="absolute inset-0 rounded-2xl border border-line bg-surface shadow-xs" />
                   <span className="absolute -inset-2 rounded-[1.25rem] border border-dashed border-line" />
                   <Icon name="mail" className="relative size-6 text-ink-faint" />
                 </span>
@@ -690,7 +690,7 @@ function EmailReader({
   return (
     <article aria-label={email.subject || "（无主题）"} className="flex w-full flex-col">
       {/* Back to the list on narrow layouts, where the reader replaces it. */}
-      <div className="border-b border-line bg-desk/30 px-2.5 py-2 @3xl:hidden">
+      <div className="border-b border-line bg-surface-subtle/65 px-2.5 py-2 @3xl:hidden">
         <Button variant="ghost" size="sm" onClick={onClose}>
           <Icon name="back" className="size-4" />
           返回收件箱
@@ -706,7 +706,7 @@ function EmailReader({
               <button
                 type="button"
                 onClick={onToggleStar}
-                className={`${iconBtn} hover:bg-ink/[0.05] ${email.isStarred ? starOn : "text-ink-soft hover:text-[#c98a12]"}`}
+                className={`${iconBtn} hover:bg-ink/[0.05] ${email.isStarred ? starOn : "text-ink-soft hover:text-amber"}`}
                 title={email.isStarred ? "取消星标" : "标记星标"}
                 aria-label={email.isStarred ? "取消星标" : "标记星标"}
                 aria-pressed={email.isStarred}

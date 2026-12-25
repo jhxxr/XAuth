@@ -115,7 +115,7 @@ export function RegisterPage() {
         {blocked ? (
           <div className="space-y-4">
             <Notice tone="info">当前不开放注册。请联系管理员为你创建账户。</Notice>
-            <Link href={loginHref} className="inline-block text-sm font-semibold underline decoration-line underline-offset-4 hover:decoration-ink">
+            <Link href={loginHref} className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
               返回登录
             </Link>
           </div>
@@ -126,7 +126,7 @@ export function RegisterPage() {
             <Button type="submit" className="w-full">继续</Button>
             <p className="text-center text-sm text-ink-soft">
               已有账户？
-              <Link href={loginHref} className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+              <Link href={loginHref} className="font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
                 登录
               </Link>
             </p>
@@ -145,7 +145,7 @@ export function RegisterPage() {
                 不使用邀请码，直接注册
               </Button>
             )}
-            <Link href={loginHref} className="inline-block text-sm font-semibold underline decoration-line underline-offset-4 hover:decoration-ink">
+            <Link href={loginHref} className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
               返回登录
             </Link>
           </div>
@@ -154,7 +154,7 @@ export function RegisterPage() {
             <fieldset disabled={issued} className="min-w-0 space-y-4">
               {error && <Notice>{error}</Notice>}
               {code && (
-                <p className="rounded-[10px] border border-line bg-desk/50 px-3.5 py-2.5 text-[0.8125rem] leading-5 text-ink-soft">
+                <p className="rounded-[10px] border border-line bg-surface-subtle/80 px-3.5 py-2.5 text-[0.8125rem] leading-5 text-ink-soft">
                   邀请码 <span className="font-mono text-ink">{code}</span>
                   {invite?.email ? ` · 已为你保留 ${invite.email}` : " · 请填写你自己的邮箱"}
                   {session.inviteVerifyEmail ? " · 注册后需要验证邮箱" : ""}
@@ -181,7 +181,7 @@ export function RegisterPage() {
             </fieldset>
             <p className="text-center text-sm text-ink-soft">
               已有账户？
-              <Link href={loginHref} className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+              <Link href={loginHref} className="font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
                 登录
               </Link>
             </p>

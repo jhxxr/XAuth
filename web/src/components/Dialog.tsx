@@ -56,7 +56,7 @@ export function Dialog({ open, onClose, title, children, footer, dismissible = t
             )}
           </div>
           <div className="overflow-y-auto px-6 py-5">{children}</div>
-          {footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-[15px] border-t border-line bg-desk/40 px-6 py-3.5">{footer}</div>}
+          {footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-[15px] border-t border-line bg-surface-subtle/75 px-6 py-3.5">{footer}</div>}
         </div>
       )}
     </dialog>
@@ -79,8 +79,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-4">
         {toast && (
-          <p key={toast.key} className="toast-in flex items-center gap-2.5 rounded-xl bg-ink py-2.5 pr-4 pl-3 text-sm font-medium text-paper shadow-[0_12px_32px_-8px_rgb(27_35_64/0.5)]">
-            <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-white/15">
+          <p
+            key={toast.key}
+            className="toast-in flex items-center gap-2.5 rounded-xl bg-[#141b33] py-2.5 pr-4 pl-3 text-sm font-medium text-[#fcfcfa] shadow-[0_12px_32px_-8px_rgb(10_14_30/0.5)] dark:border dark:border-line-strong dark:bg-surface dark:text-ink dark:shadow-[0_16px_40px_-8px_rgb(0_0_0/0.75)]"
+          >
+            <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-seal/20 text-seal">
               <Icon name="check" className="size-3" />
             </span>
             {toast.msg}

@@ -3,7 +3,7 @@ import { api, errorMessage, type SigningKey } from "../api";
 import { useToast } from "../components/Dialog";
 import { AppShell } from "../components/Shell";
 import { Icon, type IconName } from "../components/Icon";
-import { Badge, Button, IconTile, Notice } from "../components/ui";
+import { Badge, Button, IconTile, Notice, TableSkeleton } from "../components/ui";
 import { formatDate } from "../session";
 
 export function KeysPage() {
@@ -35,12 +35,12 @@ export function KeysPage() {
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         {[
-          ["可用密钥", active, "key"],
-          ["已停用", (rows?.length ?? 0) - active, "history"],
-          ["算法", "RS256", "shield"],
-        ].map(([label, value, icon]) => (
+          ["可用密钥", active, "key", "stamp"],
+          ["已停用", (rows?.length ?? 0) - active, "history", "plain"],
+          ["算法", "RS256", "shield", "seal"],
+        ].map(([label, value, icon, tone]) => (
           <div key={label as string} className="panel flex items-center gap-3.5 p-4">
-            <IconTile name={icon as IconName} />
+            <IconTile name={icon as IconName} tone={tone as "stamp" | "plain" | "seal"} />
             <div>
               <p className="eyebrow">{label}</p>
               <p className="mt-0.5 text-lg leading-6 font-semibold tabular-nums">{value}</p>
@@ -48,10 +48,13 @@ export function KeysPage() {
           </div>
         ))}
       </div>
+      {!rows && !error ? (
+        <TableSkeleton rows={3} />
+      ) : (
       <div className="panel overflow-hidden">
         <div className="divide-y divide-line/80">
           {rows?.map((key) => (
-            <div key={key.id} className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 ${key.retiredAt ? "bg-desk/30" : ""}`}>
+            <div key={key.id} className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 ${key.retiredAt ? "bg-surface-subtle/60" : ""}`}>
               <IconTile name="key" tone={key.current ? "stamp" : "plain"} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -65,6 +68,7 @@ export function KeysPage() {
           ))}
         </div>
       </div>
+      )}
     </AppShell>
   );
 }

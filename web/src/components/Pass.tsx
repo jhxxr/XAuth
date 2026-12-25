@@ -35,7 +35,7 @@ export function Pass({ seed, eyebrow, title, mark, children, stub, mrzLines, sta
   const Title = level === 1 ? "h1" : "h2";
   return (
     <article className="pass overflow-hidden">
-      <header className="relative bg-[linear-gradient(180deg,#fff_0%,rgb(90_63_192/0.035)_100%)] px-6 pt-6 pb-5 sm:px-8">
+      <header className="pass-header relative px-6 pt-6 pb-5 sm:px-8">
         <GuillocheBand seed={s} className="pointer-events-none absolute inset-x-0 top-0 h-full w-full" />
         <div className="relative flex items-center justify-between gap-4">
           <div className="min-w-0">
@@ -54,13 +54,13 @@ export function Pass({ seed, eyebrow, title, mark, children, stub, mrzLines, sta
       {stub && (
         <>
           <div className="perforation" aria-hidden="true" />
-          <div className="px-6 py-5 sm:px-8">{stub}</div>
+          <div className="pass-stub px-6 py-5 sm:px-8">{stub}</div>
         </>
       )}
       {mrzLines && (
         <div
           aria-hidden="true"
-          className="overflow-hidden border-t border-dashed border-line-strong bg-[#f4f5f1] px-6 py-3 font-mono text-[0.625rem] leading-[1.7] tracking-[0.12em] whitespace-pre text-ink-soft/80 [font-stretch:75%] sm:px-8"
+          className="pass-mrz overflow-hidden border-t border-dashed border-line-strong px-6 py-3 font-mono text-[0.625rem] leading-[1.7] tracking-[0.12em] whitespace-pre text-ink-soft/80 [font-stretch:75%] sm:px-8"
         >
           {mrzLines[0]}
           {"\n"}
@@ -77,7 +77,7 @@ type StampProps = { tone: "issued" | "void"; label: string; detail?: string };
 export function Stamp({ tone, label, detail }: StampProps) {
   const color = tone === "issued" ? "border-stamp text-stamp" : "border-void text-void";
   return (
-    <div role="status" className={`stamp-in rounded-md border-2 p-[3px] mix-blend-multiply ${color}`}>
+    <div role="status" className={`stamp-in rounded-md border-2 p-[3px] mix-blend-multiply dark:mix-blend-normal dark:bg-paper/80 dark:backdrop-blur-[2px] dark:shadow-sm ${color}`}>
       <div className="rounded-[3px] border border-current px-3 py-1 text-center">
         <p className="display text-[0.9375rem] leading-none tracking-[0.12em]">{label}</p>
         {detail && <p className="mt-1 font-mono text-[0.5625rem] leading-none tracking-wider">{detail}</p>}

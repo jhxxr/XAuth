@@ -47,7 +47,7 @@ export function VerifyEmailPage() {
         {!token ? (
           <div className="space-y-4">
             <Notice>这个链接不完整，请从邮件里重新打开。</Notice>
-            <Link href="/account" className="inline-block text-sm font-semibold underline decoration-line underline-offset-4 hover:decoration-ink">返回我的账户</Link>
+            <Link href="/account" className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">返回我的账户</Link>
           </div>
         ) : state === "working" ? (
           <p className="text-sm text-ink-soft">正在确认…</p>
@@ -59,7 +59,7 @@ export function VerifyEmailPage() {
         ) : (
           <div className="space-y-4">
             <Notice>{error}</Notice>
-            <Link href="/account" className="inline-block text-sm font-semibold underline decoration-line underline-offset-4 hover:decoration-ink">返回我的账户重新发送</Link>
+            <Link href="/account" className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">返回我的账户重新发送</Link>
           </div>
         )}
       </Pass>

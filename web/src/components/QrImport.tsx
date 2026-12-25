@@ -184,9 +184,9 @@ export function QrImport({ onDecoded, disabled }: Props) {
   }, [handleFile]);
 
   return (
-    <section className="rounded-xl border border-dashed border-line bg-desk/25 p-4">
+    <section className="rounded-xl border border-dashed border-line-strong bg-surface-subtle/60 p-4">
       <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-paper text-ink-soft">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-surface text-ink-soft shadow-xs">
           <Icon name="qr" className="size-4.5" />
         </span>
         <div className="min-w-0">

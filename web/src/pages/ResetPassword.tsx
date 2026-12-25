@@ -63,7 +63,7 @@ export function ResetPasswordPage() {
         ) : (
           <div className="space-y-4">
             <Notice>这个链接不完整，请从邮件里重新打开，或重新申请一次。</Notice>
-            <Link href="/forgot-password" className="inline-block text-sm font-semibold underline decoration-line underline-offset-4 hover:decoration-ink">重新申请</Link>
+            <Link href="/forgot-password" className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">重新申请</Link>
           </div>
         )}
       </Pass>

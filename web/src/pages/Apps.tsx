@@ -19,7 +19,7 @@ function EndpointsPanel({ e }: { e: Endpoints }) {
     ["Revocation", e.revocation],
   ];
   return (
-    <section className="panel p-5 sm:p-6" aria-labelledby="endpoints">
+    <section className="panel p-5 sm:p-6 lg:sticky lg:top-8" aria-labelledby="endpoints">
       <div className="flex items-start gap-3.5">
         <IconTile name="shield" tone="stamp" />
         <div className="min-w-0">
@@ -76,6 +76,18 @@ export function AppsPage() {
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_minmax(0,380px)] lg:items-start">
         <div className="space-y-3">
+          {!apps && !error && (
+            [0, 1, 2].map((i) => (
+              <div key={i} aria-hidden="true" className="panel flex items-start gap-4 p-5">
+                <span className="skeleton size-10 shrink-0 !rounded-xl" />
+                <div className="flex-1 space-y-2.5">
+                  <span className="skeleton block h-4 w-1/3" />
+                  <span className="skeleton block h-8 w-full max-w-md rounded-lg" />
+                  <span className="skeleton block h-3 w-2/3" />
+                </div>
+              </div>
+            ))
+          )}
           {apps?.length === 0 && (
             <div className="panel flex flex-col items-center p-10 text-center">
               <IconTile name="apps" />
@@ -85,7 +97,7 @@ export function AppsPage() {
           )}
           {apps?.map((a) => (
             <article key={a.id} className="panel flex items-start gap-4 p-4 transition-[border-color,box-shadow] hover:border-line-strong sm:p-5">
-              <span aria-hidden="true" className="display grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#2b3664] to-ink text-sm text-paper shadow-xs">
+              <span aria-hidden="true" className="display grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#2d3a6e] to-[#141b33] text-sm text-[#fcfcfa] shadow-xs dark:from-[#7c64f0] dark:to-[#4c38b5] dark:text-white">
                 {a.name.slice(0, 1).toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">

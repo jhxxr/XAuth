@@ -44,7 +44,7 @@ type ContinueProps = { user: User; appName: string; busy: boolean; onContinue: (
 export function ContinueCard({ user, appName, busy, onContinue, onSwitch }: ContinueProps) {
   return (
     <div>
-      <div className="flex items-center gap-3 rounded-xl border border-line bg-white p-3 shadow-xs">
+      <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 shadow-xs">
         <Avatar text={displayName(user)} src={user.avatarUrl} size="lg" />
         <div className="min-w-0">
           <p className="truncate font-semibold">{displayName(user)}</p>
@@ -77,7 +77,7 @@ export function ConsentCard({ user, flow, busy, onApprove, onSwitch }: ConsentPr
       <p className="mt-4 text-sm leading-6 text-ink-soft">
         同意后，{flow.app.name} 可读取你批准的资料。XAuth 不会向应用提供你的密码。
       </p>
-      <section aria-label={`授权给 ${flow.app.name} 的内容`} className="mt-4 space-y-3 rounded-xl border border-line bg-desk/35 p-3.5">
+      <section aria-label={`授权给 ${flow.app.name} 的内容`} className="mt-4 space-y-3 rounded-xl border border-line bg-surface-subtle/75 p-3.5">
         <div>
           <p className="eyebrow">应用</p>
           <p className="mt-1 break-words text-sm font-semibold">{flow.app.name}</p>
@@ -160,7 +160,7 @@ export function LoginForm({ hint, submitLabel, signupHref, showForgot, onSubmit 
       {signupHref && (
         <p className="text-center text-sm text-ink-soft">
           还没有账户？
-          <Link href={signupHref} className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+          <Link href={signupHref} className="font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
             创建账户
           </Link>
         </p>

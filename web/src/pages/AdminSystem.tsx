@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, errorMessage, type RegistrationMode, type RegistrationSettings, type SMTPSettings, type SystemSettings, type XMailSettings } from "../api";
 import { useToast } from "../components/Dialog";
 import { AppShell } from "../components/Shell";
-import { Button, Check, Field, GroupLabel, Notice, Section, Segmented } from "../components/ui";
+import { Badge, Button, Check, Field, GroupLabel, Notice, Section, Segmented } from "../components/ui";
 import { useSession } from "../session";
 
 const modes: [RegistrationMode, string][] = [
@@ -59,6 +59,7 @@ export function AdminSystemPage() {
     <AppShell
       title="系统设置"
       description="注册方式、发信服务器和 xmail。这里保存的配置立即生效，并盖过环境变量，直到改回为止。"
+      width="narrow"
     >
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
       <div className="space-y-6">
@@ -87,7 +88,7 @@ export function AdminSystemPage() {
                       : "任何人都可以通过登录页的注册入口创建账户，不需要邀请码。"}
                 </p>
               </div>
-              <div className="rounded-xl border border-line bg-white/70 px-3.5 py-3">
+              <div className="rounded-xl border border-line bg-surface/75 px-3.5 py-3">
                 <Check
                   label="邀请注册需要邮箱验证"
                   description={
@@ -237,6 +238,11 @@ function SMTPForm({
       title="发信"
       description="用于邮箱验证、找回密码和邀请邮件。密码保存后不再显示。"
       icon="mail"
+      action={
+        <Badge tone={smtp.enabled ? "seal" : "plain"} dot={smtp.enabled}>
+          {smtp.enabled ? (smtp.source === "database" ? "已启用 · 后台配置" : "已启用 · 环境变量") : "未配置"}
+        </Badge>
+      }
       onSubmit={submit}
       footer={
         <>
@@ -277,11 +283,11 @@ function SMTPForm({
         </div>
         <Field label="发件地址" type="email" value={from} onChange={(e) => setFrom(e.target.value)} autoComplete="off" placeholder="no-reply@example.com" />
         <div className="space-y-3">
-          <div className="rounded-xl border border-line bg-white/70 px-3.5 py-3">
+          <div className="rounded-xl border border-line bg-surface/75 px-3.5 py-3">
             <Check label="使用 STARTTLS" description="只在可信的内网 SMTP 上关闭。" checked={tls} onChange={setTls} />
           </div>
           {smtp.passwordSet && (
-            <div className="rounded-xl border border-line bg-white/70 px-3.5 py-3">
+            <div className="rounded-xl border border-line bg-surface/75 px-3.5 py-3">
               <Check
                 label="清除已保存的密码"
                 description="下次保存时去掉密码。如果还留着用户名，保存会被拒绝。"
@@ -370,6 +376,11 @@ function XMailForm({
       title="xmail"
       description="收信用的 xmail 地址和 API Key。Key 保存后不再显示，也不会出现在操作记录里。"
       icon="inbox"
+      action={
+        <Badge tone={xmail.enabled ? "seal" : "plain"} dot={xmail.enabled}>
+          {xmail.enabled ? (xmail.source === "database" ? "已启用 · 后台配置" : "已启用 · 环境变量") : "未配置"}
+        </Badge>
+      }
       onSubmit={submit}
       footer={
         <>
@@ -411,7 +422,7 @@ function XMailForm({
           placeholder={xmail.keySet ? "已设置，留空则不修改" : "sk_live_..."}
         />
         {xmail.keySet && (
-          <div className="rounded-xl border border-line bg-white/70 px-3.5 py-3">
+          <div className="rounded-xl border border-line bg-surface/75 px-3.5 py-3">
             <Check
               label="清除已保存的 API Key"
               description="下次保存时去掉 Key。如果还留着地址，保存会被拒绝。"

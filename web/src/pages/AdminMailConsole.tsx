@@ -97,7 +97,7 @@ export function AdminMailConsolePage() {
       description="创建一个邮箱，直接查看密码、邮件和验证码。创建新的会保留旧邮箱；删除只影响当前邮箱。"
       actions={<>
         <Button variant="secondary" size="sm" disabled={busy} onClick={() => setReload((value) => value + 1)}><Icon name="refresh" className="size-3.5" />重新加载后缀</Button>
-        <Link href="/admin/mail" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-stamp hover:underline"><Icon name="inbox" />邮件中台</Link>
+        <Link href="/admin/mail" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[0.8125rem] font-semibold text-ink shadow-xs transition-colors hover:bg-surface-hover"><Icon name="inbox" className="size-3.5 text-ink-soft" />邮件中台</Link>
       </>}
     >
       <div className="space-y-5">

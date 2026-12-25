@@ -21,6 +21,7 @@ import {
   SearchField,
   Section,
   Segmented,
+  TableSkeleton,
   TextArea,
   UserChecklist,
 } from "../components/ui";
@@ -86,21 +87,6 @@ const tabDescriptions: Record<Tab, string> = {
   settings: "收件域名、邮件保留策略与 xmail 审计日志。",
 };
 
-/** Pulsing placeholder rows while a table loads. */
-function TableSkeleton({ rows = 4 }: { rows?: number }) {
-  return (
-    <div className="panel divide-y divide-line/70" aria-busy="true">
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} aria-hidden="true" className="flex items-center gap-4 px-5 py-4">
-          <span className="h-3.5 w-1/4 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
-          <span className="h-3 w-1/6 animate-pulse rounded bg-ink/[0.05] motion-reduce:animate-none" />
-          <span className="ml-auto h-3 w-16 animate-pulse rounded bg-ink/[0.05] motion-reduce:animate-none" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** Left: description or filters. Right: actions. Wraps on narrow screens. */
 function Toolbar({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (
@@ -127,7 +113,16 @@ export function AdminMailPage() {
   }, []);
 
   return (
-    <AppShell title="邮件中台" description={viewingInbox ? "以管理员身份查看收件箱，查看操作会记入审计日志。" : tabDescriptions[tab]} actions={<Link href="/admin/mail-console" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-stamp hover:underline"><Icon name="monitor" />邮箱操作台</Link>}>
+    <AppShell
+      title="邮件中台"
+      description={viewingInbox ? "以管理员身份查看收件箱，查看操作会记入审计日志。" : tabDescriptions[tab]}
+      actions={
+        <Link href="/admin/mail-console" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[0.8125rem] font-semibold text-ink shadow-xs transition-colors hover:bg-surface-hover">
+          <Icon name="monitor" className="size-3.5 text-ink-soft" />
+          邮箱操作台
+        </Link>
+      }
+    >
       {error && (
         <div className="mb-5">
           <Notice>{error}</Notice>
@@ -766,7 +761,7 @@ function BatchCreateDialog({
       {resultItems ? (
         <div className="space-y-4">
           <Notice tone="info">共创建了 {resultItems.length} 个邮箱。密码仅在此展示一次，请及时保存：</Notice>
-          <div className="max-h-72 divide-y divide-line/70 overflow-y-auto rounded-xl border border-line bg-white">
+          <div className="max-h-72 divide-y divide-line/70 overflow-y-auto rounded-xl border border-line bg-surface">
             {resultItems.map((item) => (
               <div key={item.address} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5">
                 <span className="min-w-0 flex-1 truncate font-mono text-[0.78125rem] font-medium text-ink" title={item.address}>
@@ -1153,7 +1148,7 @@ function MailboxDetailDialog({
             )}
 
             {detail?.services && detail.services.length > 0 ? (
-              <div className="divide-y divide-line/80 rounded-xl border border-line bg-white px-3.5 py-3">
+              <div className="divide-y divide-line/80 rounded-xl border border-line bg-surface px-3.5 py-3">
                 {detail.services.map((sv) => (
                   <ListRow
                     key={sv.id}
@@ -1660,8 +1655,8 @@ function SettingsTab() {
 
       {/* Orphaned Grants Cleanup */}
       {orphaned.length > 0 && (
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-3 rounded-[14px] border border-void/25 bg-void/[0.04] p-4 sm:p-5">
-          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-void/20 bg-white text-void shadow-xs">
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-3 rounded-[14px] border border-void/25 bg-void/[0.06] p-4 sm:p-5">
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-void/20 bg-surface text-void shadow-xs">
             <Icon name="alert" className="size-[1.0625rem]" />
           </span>
           <div className="min-w-0 flex-1 basis-64">
@@ -1669,7 +1664,7 @@ function SettingsTab() {
             <p className="mt-1 text-[0.8125rem] leading-5 text-ink-soft">这些邮箱已在 xmail 中被删除或移入回收站，但 XAuth 中仍保留着分配记录：</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {orphaned.map((g) => (
-                <span key={g.address} className="rounded-md border border-line bg-white px-1.5 py-0.5 font-mono text-[0.71875rem] text-ink">
+                <span key={g.address} className="rounded-md border border-line bg-surface px-1.5 py-0.5 font-mono text-[0.71875rem] text-ink">
                   {g.address}
                 </span>
               ))}
@@ -1699,7 +1694,7 @@ function SettingsTab() {
             </Button>
           </form>
 
-          <div className="mt-4 divide-y divide-line/80 overflow-hidden rounded-xl border border-line bg-white">
+          <div className="mt-4 divide-y divide-line/80 overflow-hidden rounded-xl border border-line bg-surface">
             {settings?.domains?.map((d) => {
               const isDefault = d === settings.defaultDomain;
               return (
@@ -1774,10 +1769,10 @@ function SettingsTab() {
         {logs.length === 0 ? (
           <Empty icon="history">暂无操作日志。</Empty>
         ) : (
-          <div className="max-h-80 divide-y divide-line/70 overflow-y-auto rounded-xl border border-line bg-white">
+          <div className="max-h-80 divide-y divide-line/70 overflow-y-auto rounded-xl border border-line bg-surface">
             {logs.map((log) => (
               <div key={log.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5">
-                <code className="rounded-md border border-line bg-desk/50 px-1.5 py-0.5 font-mono text-[0.71875rem] font-medium text-ink">{log.action}</code>
+                <code className="rounded-md border border-line bg-surface-subtle px-1.5 py-0.5 font-mono text-[0.71875rem] font-medium text-ink">{log.action}</code>
                 {log.target && <span className="min-w-0 flex-1 truncate font-mono text-[0.71875rem] text-ink-soft">{log.target}</span>}
                 <span className="ml-auto shrink-0 text-xs text-ink-faint tabular-nums">{formatDate(new Date(log.createdAt * 1000).toISOString())}</span>
               </div>

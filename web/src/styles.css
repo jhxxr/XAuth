@@ -2,25 +2,109 @@
 @import "@fontsource-variable/archivo/wdth.css";
 @import "@fontsource-variable/martian-mono/wdth.css";
 
-/* Palette: security paper. A pass is printed paper on a grey-green desk.
-   Guilloché lines are tints of ink; violet is reserved for the stamp. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Palette: security paper. Light mode is archival cotton paper on a stone desk;
+   dark mode is obsidian vault engraving. Guilloché lines are tints of ink;
+   indigo-violet is reserved for the stamp. */
 @theme {
-  --color-desk: #eceee9;
-  --color-paper: #fcfcfa;
-  --color-ink: #1b2340;
-  --color-ink-soft: #565e7a;
-  --color-ink-faint: #8b91a6;
-  --color-line: #dcdfd8;
-  --color-line-strong: #c4c8c0;
-  --color-stamp: #5a3fc0;
-  --color-void: #b3261e;
-  --color-seal: #23704d;
+  --color-desk: #f1f2ee;
+  --color-paper: #fdfdfc;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f5f6f2;
+  --color-surface-hover: #eceee8;
+  --color-ink: #141b33;
+  --color-ink-soft: #525b76;
+  --color-ink-faint: #848ca3;
+  --color-line: #e1e4dc;
+  --color-line-strong: #c8cdc2;
+  --color-stamp: #5b41cf;
+  --color-seal: #1d7a52;
+  --color-void: #c52828;
+  --color-amber: #b9770e;
+  --color-primary: #17203d;
+  --color-primary-hover: #24315c;
+  --color-primary-ink: #fcfcfa;
 
   --font-sans: "Archivo Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --font-mono: "Martian Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
-  --shadow-xs: 0 1px 2px rgb(27 35 64 / 0.06);
-  --shadow-card: 0 1px 2px rgb(27 35 64 / 0.04), 0 4px 14px -6px rgb(27 35 64 / 0.08);
+  --shadow-xs: 0 1px 2px rgb(20 27 51 / 0.05);
+  --shadow-card: 0 1px 2px rgb(20 27 51 / 0.04), 0 6px 18px -8px rgb(20 27 51 / 0.08);
+  --shadow-card-hover: 0 0 0 3px var(--color-ring-stamp), 0 14px 28px -12px rgb(20 27 51 / 0.16);
+}
+
+:root {
+  --color-ring-stamp: rgb(91 65 207 / 0.14);
+  --color-ring-seal: rgb(29 122 82 / 0.14);
+  --color-ring-void: rgb(197 40 40 / 0.14);
+
+  --shadow-pass:
+    0 1px 0 rgb(255 255 255 / 0.9) inset,
+    0 28px 56px -28px rgb(20 27 51 / 0.32),
+    0 2px 8px -2px rgb(20 27 51 / 0.08);
+  --shadow-dialog:
+    0 40px 80px -24px rgb(20 27 51 / 0.42),
+    0 0 0 1px rgb(20 27 51 / 0.04);
+
+  --desk-wash: rgb(255 255 255 / 0.8);
+  --desk-grid-dot: rgb(20 27 51 / 0.055);
+  --dialog-backdrop: rgb(8 12 24 / 0.48);
+
+  --guilloche-ink-opacity: 0.24;
+  --guilloche-stamp-opacity: 0.3;
+  --rosette-ink-opacity: 0.42;
+  --rosette-stamp-opacity: 0.38;
+
+  --pass-header-bg: linear-gradient(180deg, #ffffff 0%, rgb(91 65 207 / 0.04) 100%);
+  --pass-stub-bg: linear-gradient(180deg, #fafaf7 0%, #f3f4ef 100%);
+}
+
+:root[data-theme="dark"] {
+  --color-desk: #0b101b;
+  --color-paper: #121826;
+  --color-surface: #182133;
+  --color-surface-subtle: #0e1422;
+  --color-surface-hover: #1f2a42;
+  --color-ink: #eef1f8;
+  --color-ink-soft: #9aa5bf;
+  --color-ink-faint: #677391;
+  --color-line: #232d45;
+  --color-line-strong: #32405f;
+  --color-stamp: #9d8aff;
+  --color-seal: #3dd696;
+  --color-void: #f87171;
+  --color-amber: #eab308;
+  --color-primary: #6e56e8;
+  --color-primary-hover: #7f68f5;
+  --color-primary-ink: #ffffff;
+
+  --color-ring-stamp: rgb(157 138 255 / 0.22);
+  --color-ring-seal: rgb(61 214 150 / 0.2);
+  --color-ring-void: rgb(248 113 113 / 0.2);
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.28);
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 24px -10px rgb(0 0 0 / 0.45);
+  --shadow-card-hover: 0 0 0 3px var(--color-ring-stamp), 0 16px 32px -12px rgb(0 0 0 / 0.6);
+  --shadow-pass:
+    0 1px 0 rgb(255 255 255 / 0.06) inset,
+    0 32px 64px -24px rgb(0 0 0 / 0.72),
+    0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-dialog:
+    0 40px 80px -20px rgb(0 0 0 / 0.75),
+    0 0 0 1px rgb(255 255 255 / 0.06);
+
+  --desk-wash: rgb(110 86 232 / 0.08);
+  --desk-grid-dot: rgb(154 165 191 / 0.075);
+  --dialog-backdrop: rgb(2 5 12 / 0.72);
+
+  --guilloche-ink-opacity: 0.2;
+  --guilloche-stamp-opacity: 0.34;
+  --rosette-ink-opacity: 0.32;
+  --rosette-stamp-opacity: 0.42;
+
+  --pass-header-bg: linear-gradient(180deg, rgb(255 255 255 / 0.025) 0%, rgb(157 138 255 / 0.07) 100%);
+  --pass-stub-bg: linear-gradient(180deg, #101624 0%, #0d121f 100%);
 }
 
 @layer base {
@@ -33,10 +117,11 @@
   }
   body {
     min-height: 100dvh;
-    /* A faint wash of light from the top of the desk. */
-    background:
-      radial-gradient(1200px 520px at 50% -180px, rgb(255 255 255 / 0.75), transparent 70%),
-      var(--color-desk);
+    background-color: var(--color-desk);
+    background-image:
+      radial-gradient(1100px 480px at 50% -180px, var(--desk-wash), transparent 70%),
+      radial-gradient(var(--desk-grid-dot) 1px, transparent 1px);
+    background-size: 100% 100%, 24px 24px;
     background-attachment: fixed;
   }
   :focus-visible {
@@ -45,11 +130,32 @@
     border-radius: 4px;
   }
   ::selection {
-    background: #d9d1f5;
+    background: color-mix(in oklab, var(--color-stamp) 24%, transparent);
+    color: var(--color-ink);
   }
   ::placeholder {
     color: var(--color-ink-faint);
     opacity: 1;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--color-line-strong);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-ink-faint);
   }
 }
 
@@ -75,10 +181,16 @@
     background: var(--color-paper);
     border: 1px solid var(--color-line);
     border-radius: 16px;
-    box-shadow:
-      0 1px 0 #fff inset,
-      0 24px 48px -28px rgb(27 35 64 / 0.38),
-      0 2px 6px -2px rgb(27 35 64 / 0.08);
+    box-shadow: var(--shadow-pass);
+  }
+  .pass-header {
+    background: var(--pass-header-bg);
+  }
+  .pass-mrz {
+    background: var(--color-surface-subtle);
+  }
+  .pass-stub {
+    background: var(--pass-stub-bg);
   }
 
   /* Tear line between the pass and its stub. The notches show the desk. */
@@ -113,33 +225,41 @@
     height: 2.5rem;
     border: 1px solid var(--color-line-strong);
     border-radius: 9px;
-    background: #fff;
+    background: var(--color-surface);
     padding: 0 0.8125rem;
     font-size: 0.9375rem;
     color: var(--color-ink);
     box-shadow: var(--shadow-xs);
-    transition: border-color 140ms, box-shadow 140ms;
+    transition: border-color 140ms, box-shadow 140ms, background-color 140ms;
   }
   textarea.field {
     height: auto;
     padding: 0.625rem 0.8125rem;
   }
   select.field {
-    padding-right: 2rem;
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23848ca3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    background-size: 1rem 1rem;
   }
   .field:hover {
-    border-color: #a9aea3;
+    border-color: var(--color-ink-faint);
   }
   .field:focus {
     outline: none;
-    border-color: rgb(90 63 192 / 0.6);
-    box-shadow: 0 0 0 3px rgb(90 63 192 / 0.14), var(--shadow-xs);
+    border-color: color-mix(in oklab, var(--color-stamp) 65%, transparent);
+    box-shadow: 0 0 0 3px var(--color-ring-stamp), var(--shadow-xs);
   }
   .field[aria-invalid="true"] {
-    border-color: rgb(179 38 30 / 0.55);
+    border-color: color-mix(in oklab, var(--color-void) 60%, transparent);
+  }
+  .field[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 3px var(--color-ring-void), var(--shadow-xs);
   }
   .field:disabled {
-    background: var(--color-desk);
+    background: var(--color-surface-subtle);
     color: var(--color-ink-soft);
     cursor: not-allowed;
   }
@@ -151,6 +271,12 @@
     box-shadow: var(--shadow-card);
   }
 
+  .skeleton {
+    border-radius: 0.375rem;
+    background: color-mix(in oklab, var(--color-ink) 7%, transparent);
+    animation: pulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
   /* Data tables inside a .panel. */
   .data-table {
     width: 100%;
@@ -158,11 +284,11 @@
     font-size: 0.875rem;
   }
   .data-table thead tr {
-    background: rgb(236 238 233 / 0.55);
+    background: var(--color-surface-subtle);
     border-bottom: 1px solid var(--color-line);
   }
   .data-table th {
-    padding: 0.625rem 1rem;
+    padding: 0.6875rem 1rem;
     font-stretch: 112%;
     font-size: 0.6875rem;
     font-weight: 650;
@@ -176,14 +302,14 @@
     vertical-align: middle;
   }
   .data-table tbody tr {
-    border-bottom: 1px solid rgb(220 223 216 / 0.8);
+    border-bottom: 1px solid color-mix(in oklab, var(--color-line) 80%, transparent);
     transition: background-color 120ms;
   }
   .data-table tbody tr:last-child {
     border-bottom: 0;
   }
   .data-table tbody tr:hover {
-    background: rgb(236 238 233 / 0.4);
+    background: color-mix(in oklab, var(--color-surface-hover) 55%, transparent);
   }
 
   dialog.sheet {
@@ -195,15 +321,29 @@
     background: var(--color-paper);
     color: var(--color-ink);
     padding: 0;
-    box-shadow: 0 40px 80px -24px rgb(27 35 64 / 0.45), 0 0 0 1px rgb(27 35 64 / 0.03);
+    box-shadow: var(--shadow-dialog);
   }
   dialog.sheet[open] {
     animation: sheet-in 200ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
   }
   dialog.sheet::backdrop {
-    background: rgb(27 35 64 / 0.32);
-    backdrop-filter: blur(3px);
+    background: var(--dialog-backdrop);
+    backdrop-filter: blur(5px);
   }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-in {
+  animation: page-in 200ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
 @keyframes sheet-in {
@@ -269,8 +409,10 @@
     animation: none;
     transform: rotate(-10deg);
   }
+  .page-in,
   dialog.sheet[open],
-  .toast-in {
+  .toast-in,
+  .skeleton {
     animation: none;
   }
 }

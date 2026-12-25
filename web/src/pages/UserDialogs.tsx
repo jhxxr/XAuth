@@ -143,5 +143,5 @@ function EditForm({ user, self, onSaved }: { user: User; self: boolean; onSaved:
 
 /** Checkboxes stacked in a bordered settings list. */
 function ToggleList({ children }: { children: ReactNode }) {
-  return <div className="divide-y divide-line/80 rounded-xl border border-line bg-white/70 [&>label]:px-3.5 [&>label]:py-3">{children}</div>;
+  return <div className="divide-y divide-line/80 rounded-xl border border-line bg-surface/75 [&>label]:px-3.5 [&>label]:py-3">{children}</div>;
 }

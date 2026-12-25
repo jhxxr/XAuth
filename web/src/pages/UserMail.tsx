@@ -116,7 +116,7 @@ export function UserMailPage() {
                   key={`${m.provider}:${m.address}`}
                   disabled={disabled}
                   onClick={() => setActiveBox({ address: m.address, provider: m.provider })}
-                  className="panel group flex w-full items-center gap-4 p-5 text-left transition-[border-color,box-shadow] hover:border-stamp/40 hover:shadow-[0_0_0_3px_rgb(90_63_192/0.08),var(--shadow-card)] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="panel group flex w-full items-center gap-4 p-5 text-left transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-stamp/45 hover:shadow-[var(--shadow-card-hover)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
                 >
                   <span
                     aria-hidden="true"

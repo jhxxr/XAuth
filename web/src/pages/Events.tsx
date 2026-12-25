@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { api, errorMessage, type AuditEvent } from "../api";
 import { AppShell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Button, Notice, Segmented } from "../components/ui";
+import { Button, Notice, Segmented, TableSkeleton } from "../components/ui";
 import { eventTypeLabels } from "./AdminOverview";
 
 /** A dot colour per kind of event: failures and replays in red, admin changes in violet. */
 function tone(type: string) {
   if (/failure|denied|reuse/.test(type)) return "bg-void";
-  if (/delete|retire|signout|revoke|unassign|remove/.test(type)) return "bg-[#c47a1a]";
+  if (/delete|retire|signout|revoke|unassign|remove/.test(type)) return "bg-amber";
   if (type.startsWith("admin.") || type.startsWith("totp.") || type.startsWith("mail.") || type.startsWith("outlook.")) return "bg-stamp";
   if (/success|signin|register|verify/.test(type)) return "bg-seal";
   return "bg-ink-faint";
@@ -43,6 +43,9 @@ export function EventsPage() {
         {rows && <p className="text-[0.8125rem] text-ink-soft tabular-nums">已加载 {rows.length} 条</p>}
       </div>
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
+      {!rows && !error ? (
+        <TableSkeleton rows={6} />
+      ) : (
       <div className="panel overflow-x-auto">
         <table className="data-table min-w-[720px]">
           <thead><tr>{["时间", "操作", "操作人", "对象", "地址"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
@@ -58,7 +61,7 @@ export function EventsPage() {
                 </td>
                 <td className="max-w-[14rem] truncate">{e.actorEmail || <span className="text-ink-faint">—</span>}</td>
                 <td className="max-w-[14rem] truncate">{e.subjectName || <span className="text-ink-faint">—</span>}</td>
-                <td className="text-[0.8125rem] text-ink-soft tabular-nums">{e.ip || "—"}</td>
+                <td className="font-mono text-[0.78125rem] text-ink-soft tabular-nums">{e.ip || "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -70,6 +73,7 @@ export function EventsPage() {
           </div>
         )}
       </div>
+      )}
       {(rows?.length ?? 0) >= 50 && (
         <div className="mt-5 flex justify-center">
           <Button variant="secondary" onClick={() => load(String(rows![rows!.length - 1].id))}>加载更早的记录</Button>

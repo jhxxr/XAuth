@@ -62,7 +62,7 @@ export function AdminTotpPage() {
                   {assigned.length > 0 && (
                     <span className="flex -space-x-1.5">
                       {assigned.slice(0, 4).map((u) => (
-                        <span key={u.id} className="rounded-full ring-2 ring-[#f1f2ee]">
+                        <span key={u.id} className="rounded-full ring-2 ring-surface-subtle">
                           <Avatar text={u.name || u.email} src={u.avatarUrl} size="sm" tone="plain" />
                         </span>
                       ))}

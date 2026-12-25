@@ -12,7 +12,7 @@ import { CommandTile } from "./Account";
 
 function eventDotTone(type: string) {
   if (/failure|denied|reuse/.test(type)) return "bg-void ring-4 ring-void/15";
-  if (/delete|retire|signout|revoke|unassign|remove/.test(type)) return "bg-[#c47a1a] ring-4 ring-[#c47a1a]/15";
+  if (/delete|retire|signout|revoke|unassign|remove/.test(type)) return "bg-amber ring-4 ring-amber/15";
   if (type.startsWith("admin.") || type.startsWith("totp.") || type.startsWith("mail.") || type.startsWith("outlook.")) return "bg-stamp ring-4 ring-stamp/15";
   if (/success|signin|register|verify/.test(type)) return "bg-seal ring-4 ring-seal/15";
   return "bg-ink-faint ring-4 ring-ink/10";
@@ -96,9 +96,9 @@ function SharedTotpOverview({ entries, error }: { entries: TotpEntry[] | null; e
 
   return (
     <section className="panel flex flex-col justify-between overflow-hidden">
-      <header className="flex items-center justify-between gap-3 border-b border-line bg-desk/25 px-5 py-4 sm:px-6">
+      <header className="flex items-center justify-between gap-3 border-b border-line bg-surface-subtle/65 px-5 py-4 sm:px-6">
         <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-stamp/20 bg-stamp/[0.06] text-stamp">
+          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-stamp/20 bg-stamp/[0.07] text-stamp">
             <Icon name="timer" className="size-[1.0625rem]" />
           </span>
           <div>
@@ -108,7 +108,7 @@ function SharedTotpOverview({ entries, error }: { entries: TotpEntry[] | null; e
         </div>
         <Link
           href="/admin/totp"
-          className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink hover:border-stamp/40 hover:text-stamp"
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink shadow-xs transition-colors hover:border-stamp/40 hover:text-stamp"
         >
           管理共享验证器
           <Icon name="chevron" className="size-3.5" />
@@ -132,19 +132,22 @@ function SharedTotpOverview({ entries, error }: { entries: TotpEntry[] | null; e
             {visible?.map((e) => {
               const isCopied = copiedId === e.id;
               const userCount = e.userIds?.length ?? 0;
-              const left = codeSecondsLeft(e.validUntil ?? 0, now);
+              const period = e.period || 30;
+              const left = Math.min(period, codeSecondsLeft(e.validUntil ?? 0, now));
+              const low = left > 0 && left <= 5;
               const code = left > 0 ? e.code : undefined;
+              const pct = Math.max(0, Math.min(100, (left / period) * 100));
               return (
                 <button
                   key={e.id}
                   type="button"
                   disabled={!code}
                   onClick={() => copy(e)}
-                  className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border p-3.5 text-left transition-all ${
+                  className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border p-3.5 pb-4 text-left transition-all ${
                     isCopied
-                      ? "border-seal bg-seal/[0.04] shadow-[0_0_0_3px_rgb(35_112_77/0.12)]"
-                      : "border-line bg-white shadow-xs hover:border-stamp/45 hover:shadow-[0_0_0_3px_rgb(90_63_192/0.08)]"
-                  }`}
+                      ? "border-seal bg-seal/[0.06] shadow-[0_0_0_3px_var(--color-ring-seal)]"
+                      : "border-line bg-surface shadow-xs hover:border-stamp/45 hover:shadow-[0_0_0_3px_var(--color-ring-stamp)]"
+                  } disabled:cursor-default disabled:opacity-75`}
                 >
                   <div className="flex w-full items-center justify-between gap-2">
                     <span className="truncate text-xs font-semibold text-ink">{e.name}</span>
@@ -153,13 +156,19 @@ function SharedTotpOverview({ entries, error }: { entries: TotpEntry[] | null; e
                     </Badge>
                   </div>
                   <div className="mt-2.5 flex w-full items-baseline justify-between gap-2">
-                    <span className="font-mono text-xl font-bold tracking-[0.14em] text-ink tabular-nums group-hover:text-stamp">
+                    <span className={`font-mono text-xl font-bold tracking-[0.14em] tabular-nums transition-colors ${low ? "text-void" : "text-ink group-hover:text-stamp"}`}>
                       {code ? formatCode(code) : "••• •••"}
                     </span>
-                    <span className="font-mono text-[0.6875rem] text-ink-faint group-hover:text-stamp">
-                      {!code ? "等待刷新" : isCopied ? "已复制" : `${left}s`}
+                    <span className={`font-mono text-[0.6875rem] tabular-nums ${isCopied ? "text-seal" : low ? "text-void" : "text-ink-faint group-hover:text-stamp"}`}>
+                      {!code ? "等待刷新" : isCopied ? "✓ 已复制" : `${left}s`}
                     </span>
                   </div>
+                  <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-line/60">
+                    <span
+                      className={`block h-full transition-[width] duration-1000 ease-linear ${low ? "bg-void" : isCopied ? "bg-seal" : "bg-stamp"}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </span>
                 </button>
               );
             })}
@@ -171,7 +180,7 @@ function SharedTotpOverview({ entries, error }: { entries: TotpEntry[] | null; e
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="flex w-full items-center justify-center gap-1.5 border-t border-line bg-desk/20 px-5 py-3 text-xs font-medium text-ink-soft transition-colors hover:bg-desk/40 hover:text-stamp"
+          className="flex w-full items-center justify-center gap-1.5 border-t border-line bg-surface-subtle/60 px-5 py-3 text-xs font-medium text-ink-soft transition-colors hover:bg-surface-hover/60 hover:text-stamp"
         >
           <Icon name="chevron" className={`size-3.5 transition-transform ${expanded ? "-rotate-90" : "rotate-90"}`} />
           {expanded ? "收起" : `展开全部 ${entries.length} 个`}
@@ -280,9 +289,9 @@ export function AdminOverviewPage() {
             <SharedTotpOverview entries={adminTotp} error={totpError} />
 
             <section className="panel overflow-hidden">
-              <header className="flex items-center justify-between gap-3 border-b border-line bg-desk/25 px-5 py-4 sm:px-6">
+              <header className="flex items-center justify-between gap-3 border-b border-line bg-surface-subtle/65 px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-line bg-white text-ink-soft shadow-xs">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-line bg-surface text-ink-soft shadow-xs">
                     <Icon name="history" className="size-[1.0625rem]" />
                   </span>
                   <div>
@@ -292,7 +301,7 @@ export function AdminOverviewPage() {
                 </div>
                 <Link
                   href="/admin/events"
-                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink hover:border-stamp/40 hover:text-stamp"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink shadow-xs transition-colors hover:border-stamp/40 hover:text-stamp"
                 >
                   完整审计日志
                   <Icon name="chevron" className="size-3.5" />
@@ -320,7 +329,7 @@ export function AdminOverviewPage() {
                               {eventTypeLabels[e.type] ?? e.type}
                             </span>
                             {e.subjectName && (
-                              <span className="truncate rounded border border-line bg-desk/50 px-1.5 py-0.5 font-mono text-[0.6875rem] text-ink-soft">
+                              <span className="truncate rounded border border-line bg-surface-subtle px-1.5 py-0.5 font-mono text-[0.6875rem] text-ink-soft">
                                 {e.subjectName}
                               </span>
                             )}
@@ -343,9 +352,9 @@ export function AdminOverviewPage() {
           {/* Right 5 Cols: OIDC Discovery Quick-Copy & System Status */}
           <div className="space-y-6 lg:col-span-5">
             <section className="panel overflow-hidden">
-              <header className="flex items-center justify-between gap-3 border-b border-line bg-desk/25 px-5 py-4 sm:px-6">
+              <header className="flex items-center justify-between gap-3 border-b border-line bg-surface-subtle/65 px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-stamp/20 bg-stamp/[0.06] text-stamp">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-stamp/20 bg-stamp/[0.07] text-stamp">
                     <Icon name="globe" className="size-[1.0625rem]" />
                   </span>
                   <div>
@@ -355,7 +364,7 @@ export function AdminOverviewPage() {
                 </div>
                 <Link
                   href="/admin/apps"
-                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink hover:border-stamp/40 hover:text-stamp"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink shadow-xs transition-colors hover:border-stamp/40 hover:text-stamp"
                 >
                   管理应用
                   <Icon name="chevron" className="size-3.5" />
@@ -379,7 +388,7 @@ export function AdminOverviewPage() {
                       {stats.apps.map((app) => (
                         <div
                           key={app.id}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-line bg-desk/30 px-3 py-2"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle/60 px-3 py-2"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-xs font-semibold text-ink">{app.name}</p>
@@ -395,9 +404,9 @@ export function AdminOverviewPage() {
             </section>
 
             <section className="panel overflow-hidden">
-              <header className="flex items-center justify-between gap-3 border-b border-line bg-desk/25 px-5 py-4 sm:px-6">
+              <header className="flex items-center justify-between gap-3 border-b border-line bg-surface-subtle/65 px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-line bg-white text-ink-soft shadow-xs">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-line bg-surface text-ink-soft shadow-xs">
                     <Icon name="settings" className="size-[1.0625rem]" />
                   </span>
                   <div>

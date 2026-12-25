@@ -84,7 +84,7 @@ function rosette(seed: number, size: number): Line[] {
   return lines;
 }
 
-function Strokes({ lines, width, opacity }: { lines: Line[]; width: number; opacity: [number, number] }) {
+function Strokes({ lines, width, opacity }: { lines: Line[]; width: number; opacity: [string, string] }) {
   return (
     <>
       {lines.map((l, i) => (
@@ -93,10 +93,9 @@ function Strokes({ lines, width, opacity }: { lines: Line[]; width: number; opac
           d={l.d}
           pathLength={1}
           className={l.tone ? "stroke-stamp" : "stroke-ink"}
-          strokeOpacity={opacity[l.tone]}
           strokeWidth={width}
           vectorEffect="non-scaling-stroke"
-          style={{ animationDelay: `${i * 35}ms` }}
+          style={{ strokeOpacity: opacity[l.tone], animationDelay: `${i * 35}ms` }}
         />
       ))}
     </>
@@ -115,7 +114,7 @@ export function GuillocheBand({ seed, className = "" }: { seed: number; classNam
       // Fade the engraving out under the title so the name stays crisp.
       style={{ maskImage: "linear-gradient(90deg, rgb(0 0 0 / 0.18) 0%, rgb(0 0 0 / 0.45) 35%, #000 75%)" }}
     >
-      <Strokes lines={lines} width={0.6} opacity={[0.26, 0.3]} />
+      <Strokes lines={lines} width={0.6} opacity={["var(--guilloche-ink-opacity)", "var(--guilloche-stamp-opacity)"]} />
     </svg>
   );
 }
@@ -125,10 +124,10 @@ export function Rosette({ seed, mark, className = "size-16" }: { seed: number; m
   return (
     <div className={`relative shrink-0 ${className}`} aria-hidden="true">
       <svg viewBox="0 0 100 100" fill="none" className="engrave absolute inset-0 size-full">
-        <circle cx="50" cy="50" r="49" className="fill-paper" fillOpacity={0.85} />
-        <Strokes lines={lines} width={0.6} opacity={[0.42, 0.38]} />
+        <circle cx="50" cy="50" r="49" className="fill-paper" fillOpacity={0.9} />
+        <Strokes lines={lines} width={0.6} opacity={["var(--rosette-ink-opacity)", "var(--rosette-stamp-opacity)"]} />
         <circle cx="50" cy="50" r="18" className="fill-paper stroke-ink" strokeOpacity={0.3} strokeWidth={0.8} />
-        <circle cx="50" cy="50" r="15.5" className="stroke-ink" fill="none" strokeOpacity={0.12} strokeWidth={0.6} />
+        <circle cx="50" cy="50" r="15.5" className="stroke-ink" fill="none" strokeOpacity={0.14} strokeWidth={0.6} />
       </svg>
       <span className="display absolute inset-0 grid place-items-center text-[0.875rem]">{mark}</span>
     </div>

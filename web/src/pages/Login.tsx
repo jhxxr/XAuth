@@ -109,8 +109,26 @@ export function LoginPage() {
   if (state === "loading" || !session) {
     return (
       <Centered>
-        <div role="status" aria-live="polite" className="pass grid h-80 place-items-center animate-pulse text-sm text-ink-soft motion-reduce:animate-none">
-          正在验证登录请求…
+        <div role="status" aria-live="polite" className="pass overflow-hidden">
+          <span className="sr-only">正在验证登录请求…</span>
+          <div className="pass-header flex items-center justify-between gap-4 px-6 pt-6 pb-5 sm:px-8">
+            <div className="flex-1 space-y-2.5">
+              <span className="skeleton block h-2.5 w-20" />
+              <span className="skeleton block h-6 w-36" />
+            </div>
+            <span className="skeleton size-14 shrink-0 !rounded-full" />
+          </div>
+          <div className="space-y-4 border-t border-line px-6 py-6 sm:px-8">
+            <div className="space-y-2">
+              <span className="skeleton block h-3 w-12" />
+              <span className="skeleton block h-10 w-full rounded-[9px]" />
+            </div>
+            <div className="space-y-2">
+              <span className="skeleton block h-3 w-12" />
+              <span className="skeleton block h-10 w-full rounded-[9px]" />
+            </div>
+            <span className="skeleton block h-11 w-full rounded-[9px]" />
+          </div>
         </div>
       </Centered>
     );
@@ -135,7 +153,7 @@ export function LoginPage() {
           {state === "error" && flowId && (
             <Button variant="secondary" className="mt-5 w-full" onClick={retryFlow}>重试获取登录请求</Button>
           )}
-          <Link href={user ? "/account" : "/login"} className="mt-5 inline-block text-sm font-semibold underline decoration-line underline-offset-4 hover:decoration-ink">
+          <Link href={user ? "/account" : "/login"} className="mt-5 inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
             {user ? "前往我的账户" : "直接登录 XAuth"}
           </Link>
         </Pass>

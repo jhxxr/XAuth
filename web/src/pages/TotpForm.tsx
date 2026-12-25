@@ -107,7 +107,7 @@ export function TotpForm({
         <Field label="账号" name="accountName" defaultValue={entry?.accountName ?? ""} maxLength={128} />
         <Field label="备注" name="note" defaultValue={entry?.note ?? ""} maxLength={128} />
       </div>
-      <fieldset className="rounded-xl border border-line bg-desk/30 p-4">
+      <fieldset className="rounded-xl border border-line bg-surface-subtle/60 p-4">
         <legend className="eyebrow -ml-1 px-1">参数</legend>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="位数" name="digits" type="number" required min={6} max={8} defaultValue={entry?.digits ?? 6} />
@@ -128,7 +128,7 @@ export function TotpForm({
           <UserChecklist users={users} selected={userIds} onChange={setUserIds} />
         </fieldset>
       )}
-      <div className="-mx-6 -mb-5 flex justify-end gap-2 border-t border-line bg-desk/40 px-6 py-3.5">
+      <div className="-mx-6 -mb-5 flex justify-end gap-2 border-t border-line bg-surface-subtle/75 px-6 py-3.5">
         <Button variant="ghost" onClick={onCancel}>取消</Button>
         <Button type="submit" busy={busy}>{entry ? "保存" : "添加"}</Button>
       </div>

@@ -66,9 +66,9 @@ export function TotpCard({
   const low = left <= 5;
   const meta = [entry.issuer, entry.accountName].filter(Boolean).join(" · ");
   return (
-    <article className="panel group flex flex-col">
+    <article className="panel group flex flex-col transition-[border-color,box-shadow] duration-150 hover:border-line-strong">
       <div className="flex items-start gap-3 px-5 pt-5">
-        <span aria-hidden="true" className="display grid size-9 shrink-0 place-items-center rounded-[10px] border border-line bg-white text-[0.8125rem] text-ink shadow-xs">
+        <span aria-hidden="true" className="display grid size-9 shrink-0 place-items-center rounded-[10px] border border-line bg-surface text-[0.8125rem] text-ink shadow-xs">
           {(entry.issuer || entry.name).slice(0, 1).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
@@ -100,7 +100,7 @@ export function TotpCard({
           onClick={copy}
           disabled={!entry.code || left === 0}
           aria-label={left > 0 ? `复制验证码 ${entry.code ?? ""}` : "验证码已过期，等待刷新"}
-          className="group/code -ml-2 flex min-w-0 items-center gap-2.5 rounded-xl px-2 py-1 text-left transition-colors hover:bg-ink/[0.04] disabled:cursor-default disabled:hover:bg-transparent"
+          className="group/code -ml-2 flex min-w-0 items-center gap-2.5 rounded-xl px-2 py-1 text-left transition-colors hover:bg-stamp/[0.07] disabled:cursor-default disabled:hover:bg-transparent"
         >
           <span className={`font-mono leading-none font-medium whitespace-nowrap tabular-nums transition-colors ${entry.digits > 6 ? "text-[1.375rem] tracking-[0.06em] sm:text-[1.5rem]" : "text-[1.875rem] tracking-[0.12em]"} ${low ? "text-void" : "text-ink"}`}>
             {entry.code && left > 0 ? formatCode(entry.code) : "··· ···"}
@@ -118,7 +118,7 @@ export function TotpCard({
       {left === 0 && <p role="status" className="px-5 pb-3 text-[0.8125rem] text-ink-soft">验证码已过期，正在刷新…</p>}
 
       {(entry.note || footer) && (
-        <div className="mt-auto space-y-1 rounded-b-[13px] border-t border-line bg-desk/35 px-5 py-3 text-[0.8125rem] text-ink-soft">
+        <div className="mt-auto space-y-1 rounded-b-[13px] border-t border-line bg-surface-subtle/75 px-5 py-3 text-[0.8125rem] text-ink-soft">
           {entry.note && <p className="truncate" title={entry.note}>{entry.note}</p>}
           {footer}
         </div>

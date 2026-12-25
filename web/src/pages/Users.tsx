@@ -3,7 +3,7 @@ import { api, errorMessage, type User } from "../api";
 import { useToast } from "../components/Dialog";
 import { AppShell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Avatar, Badge, Button, Notice, SearchField } from "../components/ui";
+import { Avatar, Badge, Button, Notice, SearchField, TableSkeleton } from "../components/ui";
 import { formatDate, useSession } from "../session";
 import { CreateUserDialog, EditUserDialog } from "./UserDialogs";
 
@@ -45,6 +45,7 @@ export function UsersPage() {
         <SearchField value={query} onChange={setQuery} placeholder="搜索邮箱或名称" label="搜索用户" className="w-full max-w-xs" />
         {users && query && <p className="text-[0.8125rem] text-ink-soft tabular-nums">找到 {shown.length} 位</p>}
       </div>
+      {!users && !error && <TableSkeleton rows={5} />}
       {users && (
         <div className="panel overflow-x-auto">
           <table className="data-table min-w-[640px]">
