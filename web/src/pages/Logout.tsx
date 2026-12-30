@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, errorMessage } from "../api";
-import { mrz, Pass, Stamp } from "../components/Pass";
+import { AuthPanel, AuthStatus } from "../components/AuthPanel";
 import { Centered } from "../components/Shell";
 import { Button, Notice } from "../components/ui";
 import { Link } from "../router";
@@ -14,7 +14,6 @@ export function LogoutPage() {
   const [done, setDone] = useState(false);
 
   if (!session) return <Centered>{null}</Centered>;
-  const host = new URL(session.issuer).host;
   const user = session.user;
   const signedOut = done || !user;
 
@@ -36,14 +35,9 @@ export function LogoutPage() {
 
   return (
     <Centered>
-      <Pass
-        seed={session.issuer}
-        eyebrow="退出"
-        title="XAuth"
-        mark="X"
-        level={1}
-        mrzLines={mrz(host, host.replace(/\W/g, ""))}
-        stamp={signedOut && <Stamp tone="void" label="已注销" detail="SIGNED OUT" />}
+      <AuthPanel
+        title="退出 XAuth"
+        status={signedOut && <AuthStatus tone="void" label="已注销" />}
       >
         {signedOut ? (
           <div className="space-y-5">
@@ -69,7 +63,7 @@ export function LogoutPage() {
             </Link>
           </div>
         )}
-      </Pass>
+      </AuthPanel>
     </Centered>
   );
 }

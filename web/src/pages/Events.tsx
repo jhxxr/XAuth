@@ -3,9 +3,9 @@ import { api, errorMessage, type AuditEvent } from "../api";
 import { AppShell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Button, Notice, Segmented, TableSkeleton } from "../components/ui";
-import { eventTypeLabels } from "./AdminOverview";
+import { eventTypeLabels } from "../events";
 
-/** A dot colour per kind of event: failures and replays in red, admin changes in violet. */
+/** A dot colour per kind of event: failures and replays in red, admin changes in the accent colour. */
 function tone(type: string) {
   if (/failure|denied|reuse/.test(type)) return "bg-void";
   if (/delete|retire|signout|revoke|unassign|remove/.test(type)) return "bg-amber";

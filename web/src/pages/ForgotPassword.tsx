@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api";
-import { mrz, Pass, Stamp } from "../components/Pass";
+import { AuthPanel, AuthStatus } from "../components/AuthPanel";
 import { Centered } from "../components/Shell";
 import { Button, Field, Notice } from "../components/ui";
 import { Link } from "../router";
@@ -13,7 +13,6 @@ export function ForgotPasswordPage() {
   const [error, setError] = useState("");
 
   if (!session) return <Centered>{null}</Centered>;
-  const host = new URL(session.issuer).host;
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -31,14 +30,9 @@ export function ForgotPasswordPage() {
 
   return (
     <Centered>
-      <Pass
-        seed={session.issuer}
-        eyebrow="重置"
+      <AuthPanel
         title="找回密码"
-        mark="X"
-        level={1}
-        mrzLines={mrz(host, host.replace(/\W/g, ""))}
-        stamp={done && <Stamp tone="issued" label="已寄出" detail="CHECK MAIL" />}
+        status={done && <AuthStatus tone="issued" label="已寄出" />}
       >
         {done ? (
           <div className="space-y-4">
@@ -56,7 +50,7 @@ export function ForgotPasswordPage() {
             </p>
           </form>
         )}
-      </Pass>
+      </AuthPanel>
     </Centered>
   );
 }

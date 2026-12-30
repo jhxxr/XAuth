@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, errorMessage, type InviteInfo } from "../api";
-import { mrz, Pass, Stamp } from "../components/Pass";
+import { AuthPanel, AuthStatus } from "../components/AuthPanel";
 import { Centered } from "../components/Shell";
 import { Button, Field, Notice } from "../components/ui";
 import { leave, Link, navigate, useLocation } from "../router";
@@ -51,7 +51,6 @@ export function RegisterPage() {
 
   if (!session) return <Centered>{null}</Centered>;
   const mode = session.registrationMode;
-  const host = new URL(session.issuer).host;
   const loginHref = `/login${flowId ? `?flow=${encodeURIComponent(flowId)}` : ""}`;
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -103,14 +102,9 @@ export function RegisterPage() {
 
   return (
     <Centered>
-      <Pass
-        seed={session.issuer}
-        eyebrow="申请"
-        title="XAuth 账户"
-        mark="X"
-        level={1}
-        mrzLines={mrz(host, host.replace(/\W/g, ""))}
-        stamp={issued && <Stamp tone="issued" label="已签发" detail="NEW ACCOUNT" />}
+      <AuthPanel
+        title="创建 XAuth 账户"
+        status={issued && <AuthStatus tone="issued" label="已签发" />}
       >
         {blocked ? (
           <div className="space-y-4">
@@ -187,7 +181,7 @@ export function RegisterPage() {
             </p>
           </form>
         )}
-      </Pass>
+      </AuthPanel>
     </Centered>
   );
 }

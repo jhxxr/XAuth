@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "../api";
-import { mrz, Pass, Stamp } from "../components/Pass";
+import { AuthPanel, AuthStatus } from "../components/AuthPanel";
 import { Centered } from "../components/Shell";
 import { Button, Notice } from "../components/ui";
 import { Link, navigate, useLocation } from "../router";
@@ -32,17 +32,11 @@ export function VerifyEmailPage() {
   }, [session, token, setUser]);
 
   if (!session) return <Centered>{null}</Centered>;
-  const host = new URL(session.issuer).host;
   return (
     <Centered>
-      <Pass
-        seed={session.issuer}
-        eyebrow="确认"
+      <AuthPanel
         title="邮箱验证"
-        mark="X"
-        level={1}
-        mrzLines={mrz(host, host.replace(/\W/g, ""))}
-        stamp={state === "ok" ? <Stamp tone="issued" label="已确认" detail="VERIFIED" /> : state === "failed" ? <Stamp tone="void" label="已失效" detail="EXPIRED" /> : undefined}
+        status={state === "ok" ? <AuthStatus tone="issued" label="已确认" /> : state === "failed" ? <AuthStatus tone="void" label="已失效" /> : undefined}
       >
         {!token ? (
           <div className="space-y-4">
@@ -62,7 +56,7 @@ export function VerifyEmailPage() {
             <Link href="/account" className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">返回我的账户重新发送</Link>
           </div>
         )}
-      </Pass>
+      </AuthPanel>
     </Centered>
   );
 }

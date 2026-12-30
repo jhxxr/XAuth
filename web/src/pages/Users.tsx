@@ -36,7 +36,7 @@ export function UsersPage() {
 
   return (
     <AppShell
-      title="用户"
+      title="用户目录"
       description={users ? `共 ${users.length} 位用户，${users.filter((u) => u.isAdmin).length} 位管理员。` : undefined}
       actions={<Button onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />添加用户</Button>}
     >

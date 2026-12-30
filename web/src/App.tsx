@@ -27,11 +27,9 @@ const UsersPage = lazy(() => import("./pages/Users").then((page) => ({ default: 
 
 function PageLoading() {
   return (
-    <Centered>
-      <div role="status" aria-live="polite" className="pass grid min-h-80 place-items-center text-sm text-ink-soft">
-        正在加载页面…
-      </div>
-    </Centered>
+    <div role="status" className="grid min-h-dvh place-items-center text-sm text-ink-soft">
+      正在加载页面…
+    </div>
   );
 }
 

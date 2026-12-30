@@ -3,6 +3,11 @@ import type { SVGProps } from "react";
 // A small hand-picked icon set (Lucide-style, 24px grid, round 1.75 strokes),
 // inlined so the UI needs no icon dependency.
 const paths = {
+  arrowUpRight: <path d="M5 19 19 5M6 5h13v13" />,
+  arrowRight: <path d="M3 12h17m-6-6 6 6-6 6" />,
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3.3" />,
+  phone: <path d="M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2ZM11 18h2" />,
+  laptop: <path d="M4 16V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10m-17 1h18l1 2q0 1-2 1H4q-2 0-2-1z" />,
   mail: (
     <>
       <rect width="20" height="16" x="2" y="4" rx="2" />

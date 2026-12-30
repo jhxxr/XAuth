@@ -12,10 +12,10 @@ const scopeLabels: Record<string, string> = {
   offline_access: "申请刷新令牌以保持登录",
 };
 
-/** The tear-off stub: what the app receives and where the browser goes next. */
+/** Show the requested scopes and destination before signing in. */
 export function FlowStub({ flow }: { flow: Flow }) {
   return (
-    <div className="grid gap-4 text-sm sm:grid-cols-[1fr_auto] sm:items-end">
+    <div className="grid min-w-0 grid-cols-1 gap-4 text-sm break-all">
       <div>
         <p className="eyebrow">
           <span className="normal-case">{flow.app.name}</span> 请求访问
@@ -31,7 +31,7 @@ export function FlowStub({ flow }: { flow: Flow }) {
           ))}
         </ul>
       </div>
-      <div className="sm:text-right">
+      <div className="border-t border-line pt-4">
         <p className="eyebrow">完成后前往</p>
         <p className="mt-2 font-mono text-[0.75rem] break-all">{flow.redirectTo}</p>
       </div>
@@ -51,7 +51,7 @@ export function ContinueCard({ user, appName, busy, onContinue, onSwitch }: Cont
           <p className="truncate text-sm text-ink-soft">{user.email}</p>
         </div>
       </div>
-      <Button className="mt-6 !h-auto min-h-11 w-full !whitespace-normal py-2" busy={busy} onClick={onContinue}>
+      <Button className="mt-6 !h-auto min-h-11 w-full !whitespace-normal py-2 break-all" busy={busy} onClick={onContinue}>
         以此身份继续登录 {appName}
       </Button>
       <button type="button" onClick={onSwitch} className="mt-3 w-full rounded-lg py-2 text-sm font-medium text-ink-soft hover:text-ink">
@@ -117,13 +117,12 @@ export function ConsentCard({ user, flow, busy, onApprove, onSwitch }: ConsentPr
 type FormProps = {
   hint?: string;
   submitLabel: string;
-  signupHref?: string;
   /** SMTP must be configured; the login page hides the link otherwise. */
   showForgot?: boolean;
   onSubmit: (email: string, password: string) => Promise<void>;
 };
 
-export function LoginForm({ hint, submitLabel, signupHref, showForgot, onSubmit }: FormProps) {
+export function LoginForm({ hint, submitLabel, showForgot, onSubmit }: FormProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -143,28 +142,20 @@ export function LoginForm({ hint, submitLabel, signupHref, showForgot, onSubmit 
   return (
     <form onSubmit={submit} className="space-y-4">
       {error && <Notice>{error}</Notice>}
-      <Field label="邮箱" name="email" type="email" autoComplete="username" defaultValue={hint} required autoFocus={!hint} />
-      <div>
-        <Field label="密码" name="password" type="password" autoComplete="current-password" required autoFocus={!!hint} />
-        {showForgot && (
-          <div className="mt-2 flex justify-end">
-            <Link href="/forgot-password" className="text-[0.8125rem] font-medium text-ink-soft underline-offset-4 hover:text-ink hover:underline">
-              忘记密码？
-            </Link>
-          </div>
-        )}
-      </div>
-      <Button type="submit" className="!h-auto min-h-11 w-full !whitespace-normal py-2" busy={busy}>
-        {submitLabel}
+      <Field label="邮箱地址" icon="mail" name="email" type="email" autoComplete="username" defaultValue={hint} required autoFocus={!hint} />
+      <Field
+        label="密码"
+        icon="lock"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        required
+        autoFocus={!!hint}
+        labelAction={showForgot && <Link href="/forgot-password" className="auth-link">忘记密码？</Link>}
+      />
+      <Button type="submit" className="mt-2 !h-auto min-h-12 w-full !whitespace-normal py-2 break-all" busy={busy}>
+        {submitLabel} <Icon name="arrowRight" />
       </Button>
-      {signupHref && (
-        <p className="text-center text-sm text-ink-soft">
-          还没有账户？
-          <Link href={signupHref} className="font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
-            创建账户
-          </Link>
-        </p>
-      )}
     </form>
   );
 }

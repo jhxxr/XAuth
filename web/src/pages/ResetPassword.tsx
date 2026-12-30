@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api";
-import { mrz, Pass, Stamp } from "../components/Pass";
+import { AuthPanel, AuthStatus } from "../components/AuthPanel";
 import { Centered } from "../components/Shell";
 import { Button, Field, Notice } from "../components/ui";
 import { Link, navigate, useLocation } from "../router";
@@ -15,7 +15,6 @@ export function ResetPasswordPage() {
   const [error, setError] = useState("");
 
   if (!session) return <Centered>{null}</Centered>;
-  const host = new URL(session.issuer).host;
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -39,14 +38,9 @@ export function ResetPasswordPage() {
 
   return (
     <Centered>
-      <Pass
-        seed={session.issuer}
-        eyebrow="重置"
+      <AuthPanel
         title="设置新密码"
-        mark="X"
-        level={1}
-        mrzLines={mrz(host, host.replace(/\W/g, ""))}
-        stamp={done && <Stamp tone="issued" label="已完成" detail="RESET" />}
+        status={done && <AuthStatus tone="issued" label="已完成" />}
       >
         {done ? (
           <div className="space-y-4">
@@ -66,7 +60,7 @@ export function ResetPasswordPage() {
             <Link href="/forgot-password" className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">重新申请</Link>
           </div>
         )}
-      </Pass>
+      </AuthPanel>
     </Centered>
   );
 }

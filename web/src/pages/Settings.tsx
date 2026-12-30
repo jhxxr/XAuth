@@ -12,6 +12,7 @@ import { useToast } from "../components/Dialog";
 import { Icon } from "../components/Icon";
 import { AppShell } from "../components/Shell";
 import { Badge, Button, Empty, Field, ListRow, Notice, Section } from "../components/ui";
+import { useLocation } from "../router";
 import { displayName, formatDate, useSession } from "../session";
 import { createPasskey, defaultPasskeyName, supportsPasskeys } from "../webauthn";
 
@@ -96,15 +97,15 @@ function AvatarEditor({ user }: { user: User }) {
             <span className="display text-[1.125rem] text-ink-soft">{displayName(user).slice(0, 1).toUpperCase()}</span>
           )}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1">
           <p className="text-[0.8125rem] leading-5 text-ink-soft">
-            拖入图片或点右侧按钮选择。支持 PNG、JPEG、WebP 和 GIF，原图不超过 {formatBytes(MAX_SOURCE_BYTES)}。
+            拖入或选择图片。支持 PNG、JPEG、WebP 和 GIF，原图不超过 {formatBytes(MAX_SOURCE_BYTES)}。
           </p>
           <p className="mt-0.5 text-[0.75rem] leading-5 text-ink-faint">
             上传后会自动裁成方形并压缩，保存的头像不超过 {formatBytes(MAX_AVATAR_BYTES)}。
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {shown && (
             <Button variant="ghost" size="sm" className="hover:text-void" busy={busy && !preview} disabled={busy} onClick={remove}>
               移除
@@ -171,6 +172,13 @@ function ProfileForm({ user }: { user: User }) {
       <div className="space-y-4">
         {error && <Notice>{error}</Notice>}
         <AvatarEditor user={user} />
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="break-all">{user.email}</span>
+          <Badge tone={user.emailVerified ? "seal" : "amber"}>{user.emailVerified ? "邮箱已验证" : "邮箱未验证"}</Badge>
+        </div>
+        <p className="text-xs text-ink-soft">
+          注册于 {formatDate(user.createdAt)}{user.lastLoginAt && ` · 最近登录 ${formatDate(user.lastLoginAt)}`}
+        </p>
         <Field label="名称" name="name" defaultValue={user.name} maxLength={64} autoComplete="name" placeholder={user.email} className="max-w-md" />
       </div>
     </Section>
@@ -219,7 +227,7 @@ function VerifyEmail() {
   );
 }
 
-function PasswordForm() {
+function PasswordForm({ email }: { email: string }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -260,6 +268,7 @@ function PasswordForm() {
     >
       <div className="space-y-4">
         {error && <Notice>{error}</Notice>}
+        <input type="text" hidden readOnly autoComplete="username" value={email} />
         <Field label="当前密码" name="current" type="password" autoComplete="current-password" required className="sm:max-w-[calc(50%-0.5rem)]" />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="新密码" name="new" type="password" autoComplete="new-password" minLength={8} required hint="至少 8 个字符。" />
@@ -424,17 +433,25 @@ function Grants() {
 }
 
 export function SettingsPage() {
+  const section = useLocation().query.get("section");
+  useEffect(() => {
+    if (section === "devices" || section === "passkeys") {
+      const target = document.getElementById(section);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "start" });
+    }
+  }, [section]);
   const { session } = useSession();
   const user = session?.user;
   if (!user) return null;
   return (
-    <AppShell title="用户设置" description="管理你的资料、登录方式和已授权的应用。" width="narrow">
+    <AppShell title="账户设置" description="管理你的资料、登录方式和已授权的应用。" width="narrow">
       <div className="space-y-5">
         <ProfileForm user={user} />
         <VerifyEmail />
-        <PasswordForm />
-        <Passkeys />
-        <Devices onCurrentEnded={() => { window.location.assign("/login"); }} />
+        <PasswordForm email={user.email} />
+        <div id="passkeys" tabIndex={-1} className="scroll-mt-5 rounded-2xl"><Passkeys /></div>
+        <div id="devices" tabIndex={-1} className="scroll-mt-5 rounded-2xl"><Devices onCurrentEnded={() => { window.location.assign("/login"); }} /></div>
         <Grants />
       </div>
     </AppShell>

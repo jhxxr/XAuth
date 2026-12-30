@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
 type DialogProps = {
@@ -17,6 +17,7 @@ type DialogProps = {
 
 /** A modal built on <dialog>, which handles focus trapping and the top layer. */
 export function Dialog({ open, onClose, title, children, footer, dismissible = true, description, wide }: DialogProps) {
+  const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -29,7 +30,7 @@ export function Dialog({ open, onClose, title, children, footer, dismissible = t
     <dialog
       ref={ref}
       className={`sheet ${wide ? "!w-[min(680px,calc(100vw-2rem))]" : ""}`}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
         if (dismissible) onClose();
@@ -39,7 +40,7 @@ export function Dialog({ open, onClose, title, children, footer, dismissible = t
         <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
           <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
             <div className="min-w-0">
-              <h2 id="dialog-title" className="truncate text-base leading-7 font-semibold tracking-tight">
+              <h2 id={titleId} className="break-all text-base leading-7 font-semibold tracking-tight">
                 {title}
               </h2>
               {description && <p className="mt-0.5 text-[0.8125rem] text-ink-soft">{description}</p>}
@@ -49,7 +50,7 @@ export function Dialog({ open, onClose, title, children, footer, dismissible = t
                 type="button"
                 onClick={onClose}
                 aria-label="关闭"
-                className="-mr-2 grid size-8 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-ink/[0.06] hover:text-ink"
+                className="-mr-2 grid size-9 shrink-0 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-ink/[0.06] hover:text-ink"
               >
                 <Icon name="x" className="size-4" />
               </button>
@@ -81,9 +82,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast && (
           <p
             key={toast.key}
-            className="toast-in flex items-center gap-2.5 rounded-xl bg-[#141b33] py-2.5 pr-4 pl-3 text-sm font-medium text-[#fcfcfa] shadow-[0_12px_32px_-8px_rgb(10_14_30/0.5)] dark:border dark:border-line-strong dark:bg-surface dark:text-ink dark:shadow-[0_16px_40px_-8px_rgb(0_0_0/0.75)]"
+            className="toast-in flex max-w-full items-center gap-2.5 rounded-2xl border-2 border-edge bg-primary px-4 py-3 text-sm font-medium break-all text-primary-ink shadow-card"
           >
-            <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-seal/20 text-seal">
+            <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-current/10 text-primary-ink">
               <Icon name="check" className="size-3" />
             </span>
             {toast.msg}

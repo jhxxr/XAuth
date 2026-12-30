@@ -5,15 +5,15 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-primary text-primary-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(10_14_30/0.25)] hover:bg-primary-hover disabled:opacity-55",
-  secondary: "border border-line-strong bg-surface text-ink shadow-xs hover:border-ink-faint/60 hover:bg-surface-hover",
+  primary: "border-[1.5px] border-edge bg-primary text-primary-ink shadow-[0_2px_0_var(--color-edge)] hover:bg-primary-hover active:shadow-none",
+  secondary: "border-[1.5px] border-ink bg-surface text-ink hover:bg-surface-hover",
   ghost: "text-ink-soft hover:bg-ink/[0.06] hover:text-ink",
   danger: "border border-void/30 bg-surface text-void shadow-xs hover:border-void/55 hover:bg-void/[0.07]",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 rounded-lg px-3 text-[0.8125rem]",
-  md: "h-10 rounded-[9px] px-4 text-[0.875rem]",
+  sm: "h-9 rounded-[10px] px-3 text-[0.8125rem]",
+  md: "h-11 rounded-xl px-4 text-[0.875rem]",
 };
 
 export function Button({
@@ -30,7 +30,7 @@ export function Button({
       {...rest}
       disabled={rest.disabled || busy}
       aria-busy={busy || undefined}
-      className={`inline-flex shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0 ${sizes[size]} ${variants[variant]} ${className}`}
+      className={`btn btn-${variant} inline-flex shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0 ${sizes[size]} ${variants[variant]} ${className}`}
     >
       {busy && <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" aria-hidden="true" />}
       {children}
@@ -38,9 +38,9 @@ export function Button({
   );
 }
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string };
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string; icon?: IconName; labelAction?: ReactNode };
 
-export function Field({ label, hint, error, type, className = "", ...rest }: FieldProps) {
+export function Field({ label, hint, error, icon, labelAction, type, className = "", ...rest }: FieldProps) {
   const id = useId();
   const note = error || hint ? `${id}-note` : undefined;
   const isPassword = type === "password";
@@ -48,26 +48,27 @@ export function Field({ label, hint, error, type, className = "", ...rest }: Fie
 
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-[0.8125rem] font-medium text-ink">
-        {label}
-      </label>
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-sm font-medium">
+        <label htmlFor={id}>{label}</label>
+        {labelAction}
+      </div>
       <div className="relative">
+        {icon && <Icon name={icon} className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-ink-soft" />}
         <input
           id={id}
           type={isPassword && shown ? "text" : type}
           aria-invalid={error ? true : undefined}
           aria-describedby={note}
-          className={`field ${isPassword ? "!pr-10" : ""}`}
+          className={`field ${icon ? "!pl-11" : ""} ${isPassword ? "!pr-12" : ""}`}
           {...rest}
         />
         {isPassword && (
           <button
             type="button"
-            tabIndex={-1}
             onClick={() => setShown((v) => !v)}
             aria-label={shown ? "隐藏密码" : "显示密码"}
             title={shown ? "隐藏密码" : "显示密码"}
-            className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-md text-ink-faint transition-colors hover:bg-ink/[0.06] hover:text-ink"
+            className="absolute top-1/2 right-0.5 grid size-10 -translate-y-1/2 place-items-center rounded-md text-ink-faint transition-colors hover:bg-ink/[0.06] hover:text-ink"
           >
             <Icon name={shown ? "eyeOff" : "eye"} className="size-4" />
           </button>
@@ -283,14 +284,14 @@ type SegmentedProps<T extends string> = { options: [T, string][]; value: T; onCh
 /** A pill switcher for filters and views. */
 export function Segmented<T extends string>({ options, value, onChange, label }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[11px] border border-line bg-surface-subtle p-[3px] [scrollbar-width:none]">
+    <div role="group" aria-label={label} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-surface-subtle p-[3px] [scrollbar-width:none]">
       {options.map(([v, text]) => (
         <button
           key={v}
           type="button"
           aria-pressed={value === v}
           onClick={() => onChange(v)}
-          className="h-7 shrink-0 rounded-lg px-3 text-[0.8125rem] font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-[0_0_0_1px_var(--color-line),var(--shadow-xs)]"
+          className="h-9 shrink-0 rounded-full px-3 text-[0.8125rem] font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink aria-pressed:bg-primary aria-pressed:text-primary-ink"
         >
           {text}
         </button>
@@ -326,12 +327,12 @@ export function Section({ title, description, icon, action, footer, onSubmit, ch
   const body = (
     <>
       <div className="px-5 pt-5 pb-5 sm:px-6 sm:pb-6">{children}</div>
-      {footer && <div className="flex flex-wrap items-center justify-end gap-3 rounded-b-[13px] border-t border-line bg-surface-subtle/75 px-5 py-3 sm:px-6">{footer}</div>}
+      {footer && <div className="flex flex-wrap items-center justify-end gap-3 rounded-b-[calc(var(--panel-radius)-2px)] border-t border-line bg-surface-subtle/75 px-5 py-3 sm:px-6">{footer}</div>}
     </>
   );
   return (
     <section className="panel">
-      <header className="flex items-start gap-3.5 border-b border-line/70 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
+      <header className="flex flex-wrap items-start gap-3 border-b border-line px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
         {icon && <IconTile name={icon} />}
         <div className="min-w-0 flex-1">
           <h2 className="text-[0.9375rem] leading-6 font-semibold">{title}</h2>
@@ -367,7 +368,7 @@ export function Avatar({
   const text = { sm: "text-[0.6875rem]", md: "text-[0.75rem]", lg: "text-sm" }[size];
   const t =
     tone === "ink"
-      ? "bg-gradient-to-br from-[#2d3a6e] to-[#141b33] text-[#fcfcfa] dark:from-[#7c64f0] dark:to-[#4c38b5] dark:text-white"
+      ? "bg-butter text-print border border-print"
       : "border border-line bg-surface text-ink-soft";
   return (
     <span aria-hidden="true" className={`display grid shrink-0 place-items-center rounded-full ${box} ${text} ${t}`}>
@@ -393,7 +394,7 @@ export function RadioCard({ name, checked, onChange, title, description, icon, d
     >
       <input type="radio" name={name} className="sr-only" checked={checked} disabled={disabled} onChange={onChange} />
       <span aria-hidden="true" className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${checked ? "border-stamp bg-stamp" : "border-line-strong bg-surface"}`}>
-        {checked && <span className="size-1.5 rounded-full bg-white" />}
+        {checked && <span className="size-1.5 rounded-full bg-paper" />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 text-sm font-medium">

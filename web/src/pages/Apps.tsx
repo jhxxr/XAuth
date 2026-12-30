@@ -69,12 +69,12 @@ export function AppsPage() {
 
   return (
     <AppShell
-      title="应用"
+      title="接入应用"
       description="接入 XAuth 的 OIDC 客户端。每个应用都有独立的客户端 ID 与回调地址。"
       actions={<Button onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />添加应用</Button>}
     >
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
-      <div className="grid gap-6 lg:grid-cols-[1fr_minmax(0,380px)] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start">
         <div className="space-y-3">
           {!apps && !error && (
             [0, 1, 2].map((i) => (
@@ -97,12 +97,12 @@ export function AppsPage() {
           )}
           {apps?.map((a) => (
             <article key={a.id} className="panel flex items-start gap-4 p-4 transition-[border-color,box-shadow] hover:border-line-strong sm:p-5">
-              <span aria-hidden="true" className="display grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#2d3a6e] to-[#141b33] text-sm text-[#fcfcfa] shadow-xs dark:from-[#7c64f0] dark:to-[#4c38b5] dark:text-white">
+              <span aria-hidden="true" className="display grid size-10 shrink-0 place-items-center rounded-xl border border-edge bg-lilac text-sm text-ink">
                 {a.name.slice(0, 1).toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-semibold">{a.name}</h2>
+                  <h2 className="font-semibold break-all">{a.name}</h2>
                   <Badge>{appTypes[a.type].label}</Badge>
                   <Badge tone={a.access === "all" ? "plain" : "stamp"}>{a.access === "admins" ? "仅管理员" : a.access === "selected" ? "指定用户" : "所有用户"}</Badge>
                 </div>

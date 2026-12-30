@@ -155,6 +155,8 @@ export function AdminMailPage() {
         />
       ) : tab === "outlook" ? (
         <OutlookTab onOpenInbox={(addr) => setViewingInbox({ address: addr, provider: "outlook" })} />
+      ) : configured === null ? (
+        !error && <p role="status" className="text-sm text-ink-soft">正在检查邮件服务…</p>
       ) : configured === false ? (
         <EmptyState
           icon="inbox"

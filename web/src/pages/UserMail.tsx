@@ -1,70 +1,19 @@
 import { useEffect, useState } from "react";
-import { api, errorMessage } from "../api";
+import { useMailboxes, type UnifiedMailbox } from "../useMailboxes";
 import { Icon } from "../components/Icon";
 import { MailViewer } from "../components/MailViewer";
 import { AppShell } from "../components/Shell";
 import { Badge, EmptyState, Notice } from "../components/ui";
-import { formatDate } from "../session";
-
-type UnifiedMailbox = {
-  provider: "outlook" | "xmail";
-  address: string;
-  assignedAt: string;
-  remark?: string;
-  groupName?: string;
-  status?: "active" | "disabled";
-};
+import { formatDate, useSession } from "../session";
 
 export function UserMailPage() {
-  const [mailboxes, setMailboxes] = useState<UnifiedMailbox[] | null>(null);
-  const [activeBox, setActiveBox] = useState<{ address: string; provider: "outlook" | "xmail" } | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-
-  const loadData = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const [outlookRes, st] = await Promise.all([
-        api.myOutlookMailboxes().catch(() => ({ mailboxes: [] })),
-        api.mailStatus().catch(() => ({ configured: false })),
-      ]);
-
-      const list: UnifiedMailbox[] = (outlookRes.mailboxes || []).map((m) => ({
-        provider: "outlook" as const,
-        address: m.address,
-        assignedAt: m.assignedAt,
-        remark: m.remark,
-        groupName: m.groupName,
-        status: m.status,
-      }));
-
-      if (st.configured) {
-        const xmRes = await api.myMailboxes().catch(() => ({ mailboxes: [] }));
-        for (const m of xmRes.mailboxes || []) {
-          list.push({
-            provider: "xmail" as const,
-            address: m.address,
-            assignedAt: m.assignedAt,
-          });
-        }
-      }
-
-      setMailboxes(list);
-      const activeList = list.filter((m) => m.status !== "disabled");
-      if (activeList.length === 1 && !activeBox) {
-        setActiveBox({ address: activeList[0].address, provider: activeList[0].provider });
-      }
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const { session } = useSession();
+  const { mailboxes, error } = useMailboxes(session?.user?.id);
+  const [activeBox, setActiveBox] = useState<UnifiedMailbox | null>(null);
   useEffect(() => {
-    void loadData();
-  }, []);
+    const enabled = mailboxes?.filter((m) => m.status !== "disabled");
+    if (enabled?.length === 1) setActiveBox(enabled[0]);
+  }, [mailboxes]);
 
   return (
     <AppShell title="我的邮箱" description="查看管理员分配给你的专用收信邮箱、收到的邮件与最新验证码。">
@@ -74,7 +23,7 @@ export function UserMailPage() {
         </div>
       )}
 
-      {loading ? (
+      {mailboxes === null ? (
         <div className="grid gap-4 sm:grid-cols-2" aria-busy="true">
           <span className="sr-only">正在载入邮箱...</span>
           {[0, 1].map((i) => (
@@ -91,14 +40,12 @@ export function UserMailPage() {
         <MailViewer
           address={activeBox.address}
           provider={activeBox.provider}
-          onBack={mailboxes && mailboxes.length > 1 ? () => setActiveBox(null) : undefined}
+          onBack={mailboxes.length > 1 ? () => setActiveBox(null) : undefined}
         />
-      ) : !mailboxes || mailboxes.length === 0 ? (
-        <EmptyState
-          icon="inbox"
-          title="暂无分配的邮箱"
-          description="管理员尚未为你分配任何收信邮箱。邮箱只能由管理员在后台分配，分配后你可以在这里查看收到的邮件和最新验证码。"
-        />
+      ) : mailboxes.length === 0 ? (
+        !error && (
+          <EmptyState icon="inbox" title="暂无分配的邮箱" description="管理员分配邮箱后，你可以在这里查看邮件和最新验证码。" />
+        )
       ) : (
         <section aria-labelledby="my-mailboxes-title">
           <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -115,7 +62,7 @@ export function UserMailPage() {
                   type="button"
                   key={`${m.provider}:${m.address}`}
                   disabled={disabled}
-                  onClick={() => setActiveBox({ address: m.address, provider: m.provider })}
+                  onClick={() => setActiveBox(m)}
                   className="panel group flex w-full items-center gap-4 p-5 text-left transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-stamp/45 hover:shadow-[var(--shadow-card-hover)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
                 >
                   <span

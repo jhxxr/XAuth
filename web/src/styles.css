@@ -4,107 +4,79 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Palette: security paper. Light mode is archival cotton paper on a stone desk;
-   dark mode is obsidian vault engraving. Guilloché lines are tints of ink;
-   indigo-violet is reserved for the stamp. */
+/* The illustration and its yellow background keep their printed colours in both themes. */
 @theme {
-  --color-desk: #f1f2ee;
-  --color-paper: #fdfdfc;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f5f6f2;
-  --color-surface-hover: #eceee8;
-  --color-ink: #141b33;
-  --color-ink-soft: #525b76;
-  --color-ink-faint: #848ca3;
-  --color-line: #e1e4dc;
-  --color-line-strong: #c8cdc2;
-  --color-stamp: #5b41cf;
-  --color-seal: #1d7a52;
-  --color-void: #c52828;
-  --color-amber: #b9770e;
-  --color-primary: #17203d;
-  --color-primary-hover: #24315c;
-  --color-primary-ink: #fcfcfa;
+  --color-desk: #f9f7ee;
+  --color-paper: #fffef9;
+  --color-surface: #fffefb;
+  --color-surface-subtle: #f4f1e7;
+  --color-surface-hover: #eeece0;
+  --color-ink: #1e211c;
+  --color-ink-soft: #51534c;
+  --color-ink-faint: #686960;
+  --color-line: #dfdfd3;
+  --color-line-strong: #999a90;
+  --color-edge: #20231d;
+  --color-stamp: #285b49;
+  --color-seal: #20653d;
+  --color-void: #b43021;
+  --color-amber: #91520d;
+  --color-primary: #1e211c;
+  --color-primary-hover: #383c32;
+  --color-primary-ink: #fffef9;
+  --color-butter: #ffda56;
+  --color-print: #1e211c;
+  --color-mint: #ccead8;
+  --color-lilac: #ded6fa;
+  --color-peach: #fee3ce;
 
   --font-sans: "Archivo Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --font-mono: "Martian Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
-  --shadow-xs: 0 1px 2px rgb(20 27 51 / 0.05);
-  --shadow-card: 0 1px 2px rgb(20 27 51 / 0.04), 0 6px 18px -8px rgb(20 27 51 / 0.08);
-  --shadow-card-hover: 0 0 0 3px var(--color-ring-stamp), 0 14px 28px -12px rgb(20 27 51 / 0.16);
+  --shadow-xs: 0 1px 0 rgb(30 33 28 / 8%);
+  --shadow-card: 0 3px 0 var(--color-edge);
+  --shadow-card-hover: 0 5px 0 var(--color-edge);
 }
 
 :root {
-  --color-ring-stamp: rgb(91 65 207 / 0.14);
-  --color-ring-seal: rgb(29 122 82 / 0.14);
-  --color-ring-void: rgb(197 40 40 / 0.14);
-
-  --shadow-pass:
-    0 1px 0 rgb(255 255 255 / 0.9) inset,
-    0 28px 56px -28px rgb(20 27 51 / 0.32),
-    0 2px 8px -2px rgb(20 27 51 / 0.08);
-  --shadow-dialog:
-    0 40px 80px -24px rgb(20 27 51 / 0.42),
-    0 0 0 1px rgb(20 27 51 / 0.04);
-
-  --desk-wash: rgb(255 255 255 / 0.8);
-  --desk-grid-dot: rgb(20 27 51 / 0.055);
-  --dialog-backdrop: rgb(8 12 24 / 0.48);
-
-  --guilloche-ink-opacity: 0.24;
-  --guilloche-stamp-opacity: 0.3;
-  --rosette-ink-opacity: 0.42;
-  --rosette-stamp-opacity: 0.38;
-
-  --pass-header-bg: linear-gradient(180deg, #ffffff 0%, rgb(91 65 207 / 0.04) 100%);
-  --pass-stub-bg: linear-gradient(180deg, #fafaf7 0%, #f3f4ef 100%);
+  --color-ring-stamp: rgb(36 93 71 / 16%);
+  --color-ring-seal: rgb(29 122 82 / 14%);
+  --color-ring-void: rgb(197 40 40 / 14%);
+  --shadow-dialog: 3px 5px 0 var(--color-edge), 0 24px 72px #191a1730;
+  --dialog-backdrop: rgb(32 33 28 / 42%);
+  --panel-radius: 22px;
 }
 
 :root[data-theme="dark"] {
-  --color-desk: #0b101b;
-  --color-paper: #121826;
-  --color-surface: #182133;
-  --color-surface-subtle: #0e1422;
-  --color-surface-hover: #1f2a42;
-  --color-ink: #eef1f8;
-  --color-ink-soft: #9aa5bf;
-  --color-ink-faint: #677391;
-  --color-line: #232d45;
-  --color-line-strong: #32405f;
-  --color-stamp: #9d8aff;
-  --color-seal: #3dd696;
-  --color-void: #f87171;
-  --color-amber: #eab308;
-  --color-primary: #6e56e8;
-  --color-primary-hover: #7f68f5;
-  --color-primary-ink: #ffffff;
+  --color-desk: #1c1d19;
+  --color-paper: #282a24;
+  --color-surface: #30332c;
+  --color-surface-subtle: #22241f;
+  --color-surface-hover: #393c33;
+  --color-ink: #fffbed;
+  --color-ink-soft: #d0d0c2;
+  --color-ink-faint: #afafa1;
+  --color-line: #45483d;
+  --color-line-strong: #747968;
+  --color-edge: #0c0e0a;
+  --color-stamp: #ffdc70;
+  --color-seal: #91e1ac;
+  --color-void: #ff9888;
+  --color-amber: #ffca78;
+  --color-primary: #ffda56;
+  --color-primary-hover: #ffe78c;
+  --color-primary-ink: #1e211c;
+  --color-mint: #284539;
+  --color-lilac: #403955;
+  --color-peach: #51382c;
+  --color-ring-stamp: rgb(255 220 112 / 24%);
+  --color-ring-seal: rgb(145 225 172 / 20%);
+  --color-ring-void: rgb(255 152 136 / 20%);
+  --dialog-backdrop: rgb(0 0 0 / 60%);
+}
 
-  --color-ring-stamp: rgb(157 138 255 / 0.22);
-  --color-ring-seal: rgb(61 214 150 / 0.2);
-  --color-ring-void: rgb(248 113 113 / 0.2);
-
-  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.28);
-  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 24px -10px rgb(0 0 0 / 0.45);
-  --shadow-card-hover: 0 0 0 3px var(--color-ring-stamp), 0 16px 32px -12px rgb(0 0 0 / 0.6);
-  --shadow-pass:
-    0 1px 0 rgb(255 255 255 / 0.06) inset,
-    0 32px 64px -24px rgb(0 0 0 / 0.72),
-    0 0 0 1px rgb(255 255 255 / 0.04);
-  --shadow-dialog:
-    0 40px 80px -20px rgb(0 0 0 / 0.75),
-    0 0 0 1px rgb(255 255 255 / 0.06);
-
-  --desk-wash: rgb(110 86 232 / 0.08);
-  --desk-grid-dot: rgb(154 165 191 / 0.075);
-  --dialog-backdrop: rgb(2 5 12 / 0.72);
-
-  --guilloche-ink-opacity: 0.2;
-  --guilloche-stamp-opacity: 0.34;
-  --rosette-ink-opacity: 0.32;
-  --rosette-stamp-opacity: 0.42;
-
-  --pass-header-bg: linear-gradient(180deg, rgb(255 255 255 / 0.025) 0%, rgb(157 138 255 / 0.07) 100%);
-  --pass-stub-bg: linear-gradient(180deg, #101624 0%, #0d121f 100%);
+@media (max-width: 640px) {
+  :root { --panel-radius: 17px; }
 }
 
 @layer base {
@@ -118,12 +90,10 @@
   body {
     min-height: 100dvh;
     background-color: var(--color-desk);
-    background-image:
-      radial-gradient(1100px 480px at 50% -180px, var(--desk-wash), transparent 70%),
-      radial-gradient(var(--desk-grid-dot) 1px, transparent 1px);
-    background-size: 100% 100%, 24px 24px;
-    background-attachment: fixed;
   }
+  button:enabled, select:enabled, summary { cursor: pointer; }
+  button, a { touch-action: manipulation; }
+  :where(button, a) { -webkit-tap-highlight-color: transparent; }
   :focus-visible {
     outline: 2px solid var(--color-stamp);
     outline-offset: 2px;
@@ -160,71 +130,22 @@
 }
 
 @layer components {
-  /* Wide, heavy Latin caps for headers: the engraved look of a document title. */
   .display {
-    font-stretch: 125%;
     font-weight: 800;
-    letter-spacing: 0.01em;
+    letter-spacing: -0.025em;
   }
-  /* Small caps-style field labels, as printed on passes. */
   .eyebrow {
-    font-stretch: 112%;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 650;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    letter-spacing: 0.035em;
     color: var(--color-ink-soft);
-  }
-
-  .pass {
-    position: relative;
-    background: var(--color-paper);
-    border: 1px solid var(--color-line);
-    border-radius: 16px;
-    box-shadow: var(--shadow-pass);
-  }
-  .pass-header {
-    background: var(--pass-header-bg);
-  }
-  .pass-mrz {
-    background: var(--color-surface-subtle);
-  }
-  .pass-stub {
-    background: var(--pass-stub-bg);
-  }
-
-  /* Tear line between the pass and its stub. The notches show the desk. */
-  .perforation {
-    position: relative;
-    height: 0;
-    border-top: 1.5px dashed var(--color-line-strong);
-    margin: 0 18px;
-  }
-  .perforation::before,
-  .perforation::after {
-    content: "";
-    position: absolute;
-    top: -11px;
-    width: 20px;
-    height: 20px;
-    border-radius: 999px;
-    background: var(--color-desk);
-    border: 1px solid var(--color-line);
-  }
-  .perforation::before {
-    left: -29px;
-    clip-path: inset(0 0 0 50%);
-  }
-  .perforation::after {
-    right: -29px;
-    clip-path: inset(0 50% 0 0);
   }
 
   .field {
     width: 100%;
-    height: 2.5rem;
+    height: 2.75rem;
     border: 1px solid var(--color-line-strong);
-    border-radius: 9px;
+    border-radius: 11px;
     background: var(--color-surface);
     padding: 0 0.8125rem;
     font-size: 0.9375rem;
@@ -266,8 +187,8 @@
 
   .panel {
     background: var(--color-paper);
-    border: 1px solid var(--color-line);
-    border-radius: 14px;
+    border: 2px solid var(--color-edge);
+    border-radius: var(--panel-radius);
     box-shadow: var(--shadow-card);
   }
 
@@ -289,10 +210,9 @@
   }
   .data-table th {
     padding: 0.6875rem 1rem;
-    font-stretch: 112%;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 650;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.025em;
     text-transform: uppercase;
     color: var(--color-ink-soft);
     white-space: nowrap;
@@ -316,8 +236,8 @@
     margin: auto;
     width: min(560px, calc(100vw - 2rem));
     max-height: calc(100dvh - 2rem);
-    border: 1px solid var(--color-line);
-    border-radius: 16px;
+    border: 2px solid var(--color-edge);
+    border-radius: var(--panel-radius);
     background: var(--color-paper);
     color: var(--color-ink);
     padding: 0;
@@ -334,8 +254,8 @@
 
 @keyframes page-in {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.85;
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -370,49 +290,7 @@
   animation: toast-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
-/* Signature motion: guilloché lines are engraved once, the stamp lands once. */
-@keyframes engrave {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes stamp {
-  0% {
-    opacity: 0;
-    transform: rotate(-14deg) scale(1.6);
-  }
-  60% {
-    opacity: 1;
-    transform: rotate(-9deg) scale(0.96);
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(-10deg) scale(1);
-  }
-}
-.engrave path {
-  stroke-dasharray: 1;
-  animation: engrave 1400ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
-}
-.stamp-in {
-  animation: stamp 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
-}
 @media (prefers-reduced-motion: reduce) {
-  .engrave path {
-    animation: none;
-    stroke-dasharray: none;
-  }
-  .stamp-in {
-    animation: none;
-    transform: rotate(-10deg);
-  }
-  .page-in,
-  dialog.sheet[open],
-  .toast-in,
-  .skeleton {
-    animation: none;
-  }
+  .page-in, dialog.sheet[open], .toast-in, .skeleton { animation: none; }
+  *, *::before, *::after { transition-duration: 0s !important; }
 }
