@@ -184,23 +184,12 @@ export function QrImport({ onDecoded, disabled }: Props) {
   }, [handleFile]);
 
   return (
-    <section className="rounded-xl border border-dashed border-line-strong bg-surface-subtle/60 p-4">
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-surface text-ink-soft shadow-xs">
-          <Icon name="qr" className="size-4.5" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-[0.8125rem] font-medium text-ink">扫码 / 粘贴导入</h3>
-          <p className="mt-0.5 text-[0.8125rem] leading-5 text-ink-soft">
-            支持验证器二维码截图、剪贴板图片，或直接粘贴 otpauth 链接。二维码只在当前浏览器解析，不会上传。
-          </p>
-        </div>
-      </div>
-
+    <section aria-label="导入二维码">
+      <p className="text-[0.8125rem] text-ink-soft">二维码仅在本机识别，图片不会上传。</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" size="sm" disabled={disabled || busy || scanning} onClick={() => fileRef.current?.click()}>
           <Icon name="image" className="size-4" />
-          上传图片
+          选择二维码
         </Button>
         <Button type="button" variant="secondary" size="sm" disabled={disabled || busy || scanning} onClick={() => void pasteFromClipboard()}>
           <Icon name="clipboard" className="size-4" />

@@ -74,7 +74,7 @@ export function LoginPage() {
 
   const finish = (r: SignInResult) => {
     if (r.redirect) {
-      setMark({ tone: "issued", label: "已签发" });
+      setMark({ tone: "issued", label: "登录成功" });
       leave(r.redirect);
       return;
     }
@@ -116,9 +116,7 @@ export function LoginPage() {
     );
   }
 
-  const heading = flow
-    ? { title: `${mode === "consent" ? "授权给" : "登录到"} ${flow.app.name}` }
-    : { title: "欢迎回来", subtitle: "登录你的 XAuth 账户" };
+  const title = flow ? `${mode === "consent" ? "授权给" : "登录到"} ${flow.app.name}` : "登录 XAuth";
 
   if (state === "expired" || state === "denied" || state === "error") {
     const expired = state === "expired";
@@ -147,7 +145,7 @@ export function LoginPage() {
 
   return (
     <Centered>
-      <AuthPanel {...heading} status={status} footer={flow && mode !== "consent" && <FlowStub flow={flow} />}>
+      <AuthPanel title={title} status={status} footer={flow && mode !== "consent" && <FlowStub flow={flow} />}>
         <fieldset disabled={!!mark || busy} className="min-w-0">
           {error && (
             <div className="mb-4">
@@ -157,9 +155,8 @@ export function LoginPage() {
           {flow && mode === "continue" && user ? (
             <ContinueCard
               user={user}
-              appName={flow.app.name}
               busy={busy}
-              onContinue={() => decide(() => api.continueFlow(flow.id), "issued", "已签发")}
+              onContinue={() => decide(() => api.continueFlow(flow.id), "issued", "登录成功")}
               onSwitch={() => setMode("form")}
             />
           ) : flow && mode === "consent" && user ? (
@@ -173,16 +170,13 @@ export function LoginPage() {
           ) : (
             <LoginForm
               hint={flow?.loginHint}
-              submitLabel={flow ? `登录并返回 ${flow.app.name}` : "登录"}
+              submitLabel={flow ? "登录并继续" : "登录"}
               showForgot={session.mailEnabled}
               onSubmit={async (email, password) => finish(await api.login(email, password, flowId))}
             />
           )}
           {(!flow || mode === "form") && !mark && supportsPasskeys() && (
-            <div className="mt-5">
-              <div className="mb-4 flex items-center gap-3 text-[0.75rem] text-ink-faint" aria-hidden="true">
-                <span className="h-px flex-1 bg-line" />或<span className="h-px flex-1 bg-line" />
-              </div>
+            <div className="mt-3">
               <Button
                 variant="secondary"
                 className="w-full"
@@ -209,7 +203,7 @@ export function LoginPage() {
           )}
           {mode === "form" && signup && !mark && (
             <p className="mt-5 text-center text-sm text-ink-soft">
-              还没有账户？<Link href={signup} className="auth-link">创建账户</Link>
+              <Link href={signup} className="auth-link">{session.registrationMode === "invite" ? "使用邀请码注册" : "创建账户"}</Link>
             </p>
           )}
           {flow && (
@@ -218,7 +212,7 @@ export function LoginPage() {
               onClick={() => decide(() => api.denyFlow(flow.id), "void", "已取消")}
               className="mt-4 min-h-11 w-full rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-void/[0.05] hover:text-void"
             >
-              {mode === "consent" ? "拒绝授权并返回" : "取消，返回"} {flow.redirectTo}
+              {mode === "consent" ? "拒绝授权并返回" : "取消登录并返回"}
             </button>
           )}
         </fieldset>

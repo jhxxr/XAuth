@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api";
-import { AuthPanel, AuthStatus } from "../components/AuthPanel";
+import { AuthPanel } from "../components/AuthPanel";
 import { Centered } from "../components/Shell";
 import { Button, Field, Notice } from "../components/ui";
 import { Link, navigate, useLocation } from "../router";
@@ -9,7 +9,7 @@ import { useSession } from "../session";
 export function ResetPasswordPage() {
   const { query } = useLocation();
   const token = query.get("token") ?? "";
-  const { session } = useSession();
+  const { session, setUser } = useSession();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
@@ -27,7 +27,8 @@ export function ResetPasswordPage() {
     setBusy(true);
     setError("");
     try {
-      await api.resetPassword(token, next);
+      const { user } = await api.resetPassword(token, next);
+      setUser(user);
       setDone(true);
     } catch (err) {
       setError(errorMessage(err));
@@ -38,13 +39,10 @@ export function ResetPasswordPage() {
 
   return (
     <Centered>
-      <AuthPanel
-        title="设置新密码"
-        status={done && <AuthStatus tone="issued" label="已完成" />}
-      >
+      <AuthPanel title={done ? "密码已更新" : "设置新密码"}>
         {done ? (
           <div className="space-y-4">
-            <p className="text-sm leading-relaxed text-ink-soft">密码已更新，其他设备上的登录已退出。这台浏览器已经登录。</p>
+            <p className="text-sm leading-relaxed text-ink-soft">当前设备已登录，其他设备已退出。</p>
             <Button className="w-full" onClick={() => navigate("/account", { replace: true })}>前往我的账户</Button>
           </div>
         ) : token ? (
@@ -56,8 +54,8 @@ export function ResetPasswordPage() {
           </form>
         ) : (
           <div className="space-y-4">
-            <Notice>这个链接不完整，请从邮件里重新打开，或重新申请一次。</Notice>
-            <Link href="/forgot-password" className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">重新申请</Link>
+            <Notice>重置链接不完整，请从邮件中重新打开。</Notice>
+            <Link href="/forgot-password" className="auth-link">重新申请重置链接</Link>
           </div>
         )}
       </AuthPanel>

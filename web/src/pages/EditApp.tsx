@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage, type App } from "../api";
-import { Dialog, useToast } from "../components/Dialog";
+import { Dialog, FormActions, useToast } from "../components/Dialog";
 import { Icon } from "../components/Icon";
 import { Button, Notice } from "../components/ui";
-import { AppFields, Footer, toPayload, useAppForm } from "./AppDialogs";
+import { AppFields, toPayload, useAppForm } from "./AppDialogs";
 
 type Props = {
   app: App | null;
@@ -14,14 +14,15 @@ type Props = {
 };
 
 export function EditAppDialog({ app, onClose, ...rest }: Props) {
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={!!app} onClose={onClose} wide title={app ? `编辑 ${app.name}` : ""} description={app ? `客户端 ID ${app.id}` : undefined} footer={<Footer form="edit-app" label="保存更改" onClose={onClose} />}>
-      {app && <EditForm key={app.id} app={app} {...rest} />}
+    <Dialog dismissible={!busy} open={!!app} onClose={onClose} wide title={app ? `编辑 ${app.name}` : ""} description={app ? `客户端 ID ${app.id}` : undefined} footer={<FormActions busy={busy} form="edit-app" label="保存更改" onClose={onClose} />}>
+      {app && <EditForm key={app.id} app={app} busy={busy} setBusy={setBusy} {...rest} />}
     </Dialog>
   );
 }
 
-function EditForm({ app, onSaved, onDeleted, onSecret }: Omit<Props, "app" | "onClose"> & { app: App }) {
+function EditForm({ app, onSaved, onDeleted, onSecret, busy, setBusy }: Omit<Props, "app" | "onClose"> & { app: App; busy: boolean; setBusy: (busy: boolean) => void }) {
   const toast = useToast();
   const { v, set } = useAppForm({
     name: app.name,
@@ -34,10 +35,11 @@ function EditForm({ app, onSaved, onDeleted, onSecret }: Omit<Props, "app" | "on
   });
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<"secret" | "delete" | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     setError("");
     try {
       const r = await api.updateApp(app.id, toPayload(v));
@@ -45,6 +47,8 @@ function EditForm({ app, onSaved, onDeleted, onSecret }: Omit<Props, "app" | "on
       toast("更改已保存");
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -62,6 +66,7 @@ function EditForm({ app, onSaved, onDeleted, onSecret }: Omit<Props, "app" | "on
       }
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
       setBusy(false);
     }
   };
@@ -89,7 +94,7 @@ function EditForm({ app, onSaved, onDeleted, onSecret }: Omit<Props, "app" | "on
               <Button variant="danger" size="sm" busy={busy} onClick={act}>
                 {confirm === "secret" ? "重新生成密钥" : "删除应用"}
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => setConfirm(null)}>
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirm(null)}>
                 取消
               </Button>
             </div>
@@ -102,7 +107,7 @@ function EditForm({ app, onSaved, onDeleted, onSecret }: Omit<Props, "app" | "on
                   <p className="text-sm font-medium">重新生成客户端密钥</p>
                   <p className="mt-0.5 text-[0.78125rem] text-ink-soft">旧密钥会立即失效。</p>
                 </div>
-                <Button variant="danger" size="sm" onClick={() => setConfirm("secret")}>
+                <Button variant="danger" size="sm" disabled={busy} onClick={() => setConfirm("secret")}>
                   重新生成密钥…
                 </Button>
               </div>
@@ -112,7 +117,7 @@ function EditForm({ app, onSaved, onDeleted, onSecret }: Omit<Props, "app" | "on
                 <p className="text-sm font-medium">删除这个应用</p>
                 <p className="mt-0.5 text-[0.78125rem] text-ink-soft">所有令牌立即失效，不能撤销。</p>
               </div>
-              <Button variant="danger" size="sm" onClick={() => setConfirm("delete")}>
+              <Button variant="danger" size="sm" disabled={busy} onClick={() => setConfirm("delete")}>
                 删除应用…
               </Button>
             </div>

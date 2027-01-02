@@ -1,4 +1,4 @@
-import { useId, useState, type ButtonHTMLAttributes, type FormEvent, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { useId, useState, type ButtonHTMLAttributes, type FormEvent, type MouseEvent, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { Icon, type IconName } from "./Icon";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
@@ -12,8 +12,8 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-9 rounded-[10px] px-3 text-[0.8125rem]",
-  md: "h-11 rounded-xl px-4 text-[0.875rem]",
+  sm: "h-10 rounded-[10px] px-3 text-[0.8125rem]",
+  md: "h-11 rounded-[10px] px-4 text-[0.875rem]",
 };
 
 export function Button({
@@ -30,21 +30,42 @@ export function Button({
       {...rest}
       disabled={rest.disabled || busy}
       aria-busy={busy || undefined}
-      className={`btn btn-${variant} inline-flex shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0 ${sizes[size]} ${variants[variant]} ${className}`}
+      className={`btn btn-${variant} inline-flex shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${sizes[size]} ${variants[variant]} ${className}`}
     >
-      {busy && <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" aria-hidden="true" />}
       {children}
     </button>
   );
 }
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string; icon?: IconName; labelAction?: ReactNode };
+/** Confirm inside the current dialog without opening another modal. */
+export function ConfirmAction({ label, warning, confirm, busy, onConfirm }: {
+  label: string;
+  warning: string;
+  confirm: string;
+  busy: boolean;
+  onConfirm: () => Promise<void>;
+}) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return <Button variant="danger" size="sm" disabled={busy} onClick={() => setAsking(true)}>{label}</Button>;
+  }
+  return (
+    <div className="flex basis-full flex-wrap items-center justify-end gap-2">
+      <p role="status" className="mr-auto text-sm">{warning}</p>
+      <Button autoFocus variant="secondary" size="sm" disabled={busy} onClick={() => setAsking(false)}>取消</Button>
+      <Button variant="danger" size="sm" busy={busy} onClick={async () => { await onConfirm(); setAsking(false); }}>{confirm}</Button>
+    </div>
+  );
+}
 
-export function Field({ label, hint, error, icon, labelAction, type, className = "", ...rest }: FieldProps) {
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string; labelAction?: ReactNode };
+
+export function Field({ label, hint, error, labelAction, type, className = "", ...rest }: FieldProps) {
   const id = useId();
   const note = error || hint ? `${id}-note` : undefined;
   const isPassword = type === "password";
   const [shown, setShown] = useState(false);
+  const toggleLabel = `${shown ? "隐藏" : "显示"}${label}`;
 
   return (
     <div className={className}>
@@ -53,21 +74,22 @@ export function Field({ label, hint, error, icon, labelAction, type, className =
         {labelAction}
       </div>
       <div className="relative">
-        {icon && <Icon name={icon} className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-ink-soft" />}
         <input
           id={id}
           type={isPassword && shown ? "text" : type}
           aria-invalid={error ? true : undefined}
           aria-describedby={note}
-          className={`field ${icon ? "!pl-11" : ""} ${isPassword ? "!pr-12" : ""}`}
+          className={`field ${isPassword ? "!pr-12" : ""}`}
           {...rest}
         />
         {isPassword && (
           <button
             type="button"
             onClick={() => setShown((v) => !v)}
-            aria-label={shown ? "隐藏密码" : "显示密码"}
-            title={shown ? "隐藏密码" : "显示密码"}
+            aria-label={toggleLabel}
+            aria-controls={id}
+            title={toggleLabel}
+            disabled={rest.disabled}
             className="absolute top-1/2 right-0.5 grid size-10 -translate-y-1/2 place-items-center rounded-md text-ink-faint transition-colors hover:bg-ink/[0.06] hover:text-ink"
           >
             <Icon name={shown ? "eyeOff" : "eye"} className="size-4" />
@@ -107,7 +129,7 @@ type CheckProps = { label: string; description?: string; checked: boolean; onCha
 
 export function Check({ label, description, checked, onChange, disabled }: CheckProps) {
   return (
-    <label className={`flex items-start gap-3 ${disabled ? "opacity-55" : "cursor-pointer"}`}>
+    <label className={`flex items-start gap-3 ${disabled ? "text-ink-soft" : "cursor-pointer"}`}>
       <span className="relative mt-0.5 inline-flex shrink-0">
         <input
           type="checkbox"
@@ -145,7 +167,7 @@ export function Notice({ tone = "error", children }: { tone?: "error" | "info" |
   return (
     <div role={tone === "error" ? "alert" : "status"} className={`flex items-start gap-2.5 rounded-[10px] border px-3.5 py-2.5 text-sm leading-5 ${style}`}>
       <Icon name={icon} className={`mt-0.5 size-4 ${tone === "info" ? "text-ink-soft" : ""}`} />
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</div>
     </div>
   );
 }
@@ -153,18 +175,21 @@ export function Notice({ tone = "error", children }: { tone?: "error" | "info" |
 /** A value with a copy button, for client IDs, secrets and endpoint URLs. */
 export function Copyable({ value, label, wrap }: { value: string; label: string; wrap?: boolean }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
+      setFailed(false);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
       setCopied(false);
+      setFailed(true);
     }
   };
   return (
-    <div className="flex min-w-0 items-center gap-1 rounded-lg border border-line bg-surface-subtle/85 py-1 pr-1 pl-2.5 transition-colors hover:border-line-strong">
-      <code className={`min-w-0 flex-1 font-mono text-[0.71875rem] text-ink ${wrap ? "break-all" : "truncate"}`} title={value}>
+    <div className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg bg-surface-subtle py-1 pr-1 pl-2.5">
+      <code className={`min-w-0 flex-1 font-mono text-xs text-ink ${wrap || failed ? "break-all" : "truncate"}`} title={value}>
         {value}
       </code>
       <button
@@ -172,13 +197,14 @@ export function Copyable({ value, label, wrap }: { value: string; label: string;
         onClick={copy}
         aria-label={`复制${label}`}
         title={copied ? "已复制" : "复制"}
-        className={`grid size-7 shrink-0 place-items-center rounded-md transition-colors ${copied ? "bg-seal/12 text-seal" : "text-ink-soft hover:bg-ink/[0.06] hover:text-ink"}`}
+        className={`grid size-8 shrink-0 place-items-center rounded-md transition-colors ${copied ? "bg-seal/12 text-seal" : "text-ink-soft hover:bg-ink/[0.06] hover:text-ink"}`}
       >
         <Icon name={copied ? "check" : "copy"} className="size-3.5" />
         <span aria-live="polite" className="sr-only">
           {copied ? "已复制" : ""}
         </span>
       </button>
+      {failed && <p role="alert" className="basis-full pb-1 text-xs text-void">无法自动复制，请选中上方内容手动复制。</p>}
     </div>
   );
 }
@@ -186,14 +212,14 @@ export function Copyable({ value, label, wrap }: { value: string; label: string;
 /** A small rounded square holding an icon, used to anchor section headers and list rows. */
 export function IconTile({ name, tone = "plain" }: { name: IconName; tone?: "plain" | "stamp" | "seal" | "void" | "amber" }) {
   const style = {
-    plain: "border-line bg-surface text-ink-soft",
-    stamp: "border-stamp/20 bg-stamp/[0.07] text-stamp",
-    seal: "border-seal/20 bg-seal/[0.08] text-seal",
-    void: "border-void/25 bg-void/[0.07] text-void",
-    amber: "border-amber/25 bg-amber/[0.09] text-amber",
+    plain: "bg-surface-subtle text-ink-soft",
+    stamp: "bg-stamp/[0.07] text-stamp",
+    seal: "bg-seal/[0.08] text-seal",
+    void: "bg-void/[0.07] text-void",
+    amber: "bg-amber/[0.09] text-amber",
   }[tone];
   return (
-    <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-[10px] border shadow-xs ${style}`}>
+    <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-[10px] ${style}`}>
       <Icon name={name} className="size-[1.0625rem]" />
     </span>
   );
@@ -211,7 +237,7 @@ export function Badge({ children, tone = "plain", dot }: { children: ReactNode; 
     amber: "border-amber/25 bg-amber/[0.09] text-amber",
   }[tone];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-[0.1875rem] text-[0.71875rem] leading-none font-medium whitespace-nowrap ${style}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-[0.1875rem] text-xs leading-4 font-medium whitespace-nowrap ${style}`}>
       {dot && <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />}
       {children}
     </span>
@@ -230,7 +256,7 @@ export function ListRow({ icon, title, meta, badge, action }: ListRowProps) {
           <p className="truncate text-sm font-medium">{title}</p>
           {badge}
         </div>
-        {meta && <p className="mt-0.5 truncate text-[0.8125rem] text-ink-soft">{meta}</p>}
+        {meta && <p className="mt-0.5 flex flex-wrap gap-x-3 text-[0.8125rem] text-ink-soft [overflow-wrap:anywhere]">{meta}</p>}
       </div>
       {action && <div className="flex shrink-0 items-center gap-1">{action}</div>}
     </div>
@@ -240,7 +266,7 @@ export function ListRow({ icon, title, meta, badge, action }: ListRowProps) {
 /** A quiet placeholder for an empty list. */
 export function Empty({ icon = "info", children }: { icon?: IconName; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong bg-surface-subtle/60 px-4 py-3.5 text-[0.8125rem] leading-5 text-ink-soft">
+    <div className="flex items-center gap-2 py-1 text-[0.8125rem] leading-5 text-ink-soft">
       <Icon name={icon} className="size-4 text-ink-faint" />
       <div className="min-w-0">{children}</div>
     </div>
@@ -250,24 +276,26 @@ export function Empty({ icon = "info", children }: { icon?: IconName; children: 
 /** A page-level empty state: a large panel with an icon, a title, a line of help and an optional action. */
 export function EmptyState({ icon, title, description, action }: { icon: IconName; title: string; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="panel flex flex-col items-center px-6 py-14 text-center">
-      <span aria-hidden="true" className="relative grid size-14 place-items-center">
-        <span className="absolute -inset-3.5 rounded-[1.5rem] border border-dashed border-line/70" />
-        <span className="absolute -inset-1.5 rounded-[1.125rem] border border-line bg-surface-subtle/60" />
-        <span className="absolute inset-0 rounded-2xl border border-line bg-surface shadow-xs" />
-        <Icon name={icon} className="relative size-6 text-ink-soft" />
-      </span>
-      <p className="mt-7 text-[0.9375rem] font-semibold">{title}</p>
-      {description && <p className="mt-1.5 max-w-sm text-[0.8125rem] leading-5 text-ink-soft">{description}</p>}
-      {action && <div className="mt-5">{action}</div>}
+    <div className="panel flex flex-col items-center px-5 py-9 text-center">
+      <Icon name={icon} className="mb-3 size-6 text-ink-soft" />
+      <p className="text-base font-semibold">{title}</p>
+      {description && <p className="mt-1.5 text-sm text-ink-soft">{description}</p>}
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
-/** Pulsing placeholder rows while a table or card list loads. */
+/** The button remains the keyboard action. Avoid hijacking text selection and other controls. */
+export function activateRow(event: MouseEvent<HTMLElement>, action: () => void) {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if ((event.target as Element).closest("a, button, input, label, select, textarea, summary, [data-row-control]")) return;
+  if (window.getSelection()?.toString()) return;
+  action();
+}
+
 export function TableSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="panel divide-y divide-line/70" aria-busy="true">
+    <div className="panel divide-y divide-line/70" role="status" aria-busy="true" aria-label="正在加载列表">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} aria-hidden="true" className="flex items-center gap-4 px-5 py-4">
           <span className="skeleton h-3.5 w-1/4" />
@@ -284,14 +312,14 @@ type SegmentedProps<T extends string> = { options: [T, string][]; value: T; onCh
 /** A pill switcher for filters and views. */
 export function Segmented<T extends string>({ options, value, onChange, label }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-surface-subtle p-[3px] [scrollbar-width:none]">
+    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-surface-subtle p-1 max-sm:w-full">
       {options.map(([v, text]) => (
         <button
           key={v}
           type="button"
           aria-pressed={value === v}
           onClick={() => onChange(v)}
-          className="h-9 shrink-0 rounded-full px-3 text-[0.8125rem] font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink aria-pressed:bg-primary aria-pressed:text-primary-ink"
+          className="h-8 grow rounded-lg px-1 text-[0.8125rem] sm:px-2.5 font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink aria-pressed:bg-primary aria-pressed:text-primary-ink"
         >
           {text}
         </button>
@@ -305,7 +333,7 @@ export function SearchField({ value, onChange, placeholder, label, className = "
   return (
     <div className={`relative ${className}`}>
       <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
-      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={label} className="field !h-9 !pl-9 text-sm" />
+      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={label} className="field !h-10 !pl-9 text-sm" />
     </div>
   );
 }
@@ -326,19 +354,19 @@ type SectionProps = {
 export function Section({ title, description, icon, action, footer, onSubmit, children }: SectionProps) {
   const body = (
     <>
-      <div className="px-5 pt-5 pb-5 sm:px-6 sm:pb-6">{children}</div>
+      <div className="p-4 sm:px-6 sm:py-5">{children}</div>
       {footer && <div className="flex flex-wrap items-center justify-end gap-3 rounded-b-[calc(var(--panel-radius)-2px)] border-t border-line bg-surface-subtle/75 px-5 py-3 sm:px-6">{footer}</div>}
     </>
   );
   return (
     <section className="panel">
-      <header className="flex flex-wrap items-start gap-3 border-b border-line px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
-        {icon && <IconTile name={icon} />}
+      <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 sm:px-6">
+        {icon && <Icon name={icon} className="size-5 text-ink-soft" />}
         <div className="min-w-0 flex-1">
-          <h2 className="text-[0.9375rem] leading-6 font-semibold">{title}</h2>
+          <h2 className="text-base leading-6 font-semibold">{title}</h2>
           {description && <p className="mt-0.5 text-[0.8125rem] leading-5 text-ink-soft">{description}</p>}
         </div>
-        {action && <div className="shrink-0">{action}</div>}
+        {action && <div className="max-w-full">{action}</div>}
       </header>
       {onSubmit ? (
         <form onSubmit={onSubmit}>{body}</form>
@@ -401,7 +429,7 @@ export function RadioCard({ name, checked, onChange, title, description, icon, d
           {icon && <Icon name={icon} className={`size-3.5 ${checked ? "text-stamp" : "text-ink-faint"}`} />}
           {title}
         </span>
-        {description && <span className="mt-0.5 block text-[0.78125rem] leading-[1.125rem] text-ink-soft">{description}</span>}
+        {description && <span className="mt-0.5 block text-[0.8125rem] leading-5 text-ink-soft">{description}</span>}
       </span>
     </label>
   );
@@ -425,7 +453,7 @@ export function UserChecklist({ users, selected, onChange }: { users: ChecklistU
             onChange={(e) => setQ(e.target.value)}
             placeholder="筛选用户"
             aria-label="筛选用户"
-            className="h-7 w-full rounded-md bg-transparent pr-2 pl-7 text-[0.8125rem] outline-none placeholder:text-ink-faint focus:bg-surface"
+            className="h-8 w-full rounded-md bg-transparent pr-2 pl-7 text-[0.8125rem] outline-none placeholder:text-ink-faint focus:bg-surface"
           />
         </div>
         <span className="shrink-0 text-[0.75rem] text-ink-soft tabular-nums">

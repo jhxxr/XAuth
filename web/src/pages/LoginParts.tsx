@@ -9,7 +9,7 @@ const scopeLabels: Record<string, string> = {
   openid: "XAuth 账户的唯一标识",
   profile: "名称与用户名（邮箱）",
   email: "邮箱地址及验证状态",
-  offline_access: "申请刷新令牌以保持登录",
+  offline_access: "保持登录状态",
 };
 
 /** Show the requested scopes and destination before signing in. */
@@ -17,8 +17,8 @@ export function FlowStub({ flow }: { flow: Flow }) {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 text-sm break-all">
       <div>
-        <p className="eyebrow">
-          <span className="normal-case">{flow.app.name}</span> 请求访问
+        <p className="field-label">
+          请求的权限
         </p>
         <ul className="mt-2.5 space-y-1.5">
           {flow.scopes.map((s) => (
@@ -32,27 +32,27 @@ export function FlowStub({ flow }: { flow: Flow }) {
         </ul>
       </div>
       <div className="border-t border-line pt-4">
-        <p className="eyebrow">完成后前往</p>
+        <p className="field-label">完成后前往</p>
         <p className="mt-2 font-mono text-[0.75rem] break-all">{flow.redirectTo}</p>
       </div>
     </div>
   );
 }
 
-type ContinueProps = { user: User; appName: string; busy: boolean; onContinue: () => void; onSwitch: () => void };
+type ContinueProps = { user: User; busy: boolean; onContinue: () => void; onSwitch: () => void };
 
-export function ContinueCard({ user, appName, busy, onContinue, onSwitch }: ContinueProps) {
+export function ContinueCard({ user, busy, onContinue, onSwitch }: ContinueProps) {
   return (
     <div>
       <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 shadow-xs">
         <Avatar text={displayName(user)} src={user.avatarUrl} size="lg" />
         <div className="min-w-0">
-          <p className="truncate font-semibold">{displayName(user)}</p>
-          <p className="truncate text-sm text-ink-soft">{user.email}</p>
+          <p className="break-all font-semibold">{displayName(user)}</p>
+          {user.name && <p className="break-all text-sm text-ink-soft">{user.email}</p>}
         </div>
       </div>
       <Button className="mt-6 !h-auto min-h-11 w-full !whitespace-normal py-2 break-all" busy={busy} onClick={onContinue}>
-        以此身份继续登录 {appName}
+        使用此账户继续
       </Button>
       <button type="button" onClick={onSwitch} className="mt-3 w-full rounded-lg py-2 text-sm font-medium text-ink-soft hover:text-ink">
         使用其他账户
@@ -70,35 +70,13 @@ export function ConsentCard({ user, flow, busy, onApprove, onSwitch }: ConsentPr
         <Avatar text={displayName(user)} src={user.avatarUrl} size="lg" />
         <div className="min-w-0">
           <p className="text-[0.8125rem] font-medium text-ink-soft">使用此账户授权</p>
-          <p className="truncate font-semibold">{displayName(user)}</p>
-          <p className="truncate text-sm text-ink-soft">{user.email}</p>
+          <p className="break-all font-semibold">{displayName(user)}</p>
+          {user.name && <p className="break-all text-sm text-ink-soft">{user.email}</p>}
         </div>
       </div>
-      <p className="mt-4 text-sm leading-6 text-ink-soft">
-        同意后，{flow.app.name} 可读取你批准的资料。XAuth 不会向应用提供你的密码。
-      </p>
-      <section aria-label={`授权给 ${flow.app.name} 的内容`} className="mt-4 space-y-3 rounded-xl border border-line bg-surface-subtle/75 p-3.5">
-        <div>
-          <p className="eyebrow">应用</p>
-          <p className="mt-1 break-words text-sm font-semibold">{flow.app.name}</p>
-        </div>
-        <div>
-          <p className="eyebrow">请求的权限</p>
-          <ul className="mt-1.5 space-y-1.5">
-            {flow.scopes.map((scope) => (
-              <li key={scope} className="flex items-start gap-2 text-[0.8125rem] leading-5 text-ink-soft">
-                <span aria-hidden="true" className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-seal/10 text-seal">
-                  <Icon name="check" className="size-2.5" />
-                </span>
-                <span>{scopeLabels[scope] ?? scope}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="border-t border-line pt-2.5">
-          <p className="eyebrow">授权后返回</p>
-          <p className="mt-1 break-all font-mono text-xs text-ink-soft">{flow.redirectTo}</p>
-        </div>
+      <section aria-label={`授权给 ${flow.app.name} 的内容`} className="my-4">
+        <FlowStub flow={flow} />
+        <p className="mt-3 text-sm text-ink-soft">应用无法获取你的密码。</p>
       </section>
       <Button className="mt-5 min-h-11 w-full" busy={busy} onClick={onApprove}>
         同意并继续
@@ -142,10 +120,9 @@ export function LoginForm({ hint, submitLabel, showForgot, onSubmit }: FormProps
   return (
     <form onSubmit={submit} className="space-y-4">
       {error && <Notice>{error}</Notice>}
-      <Field label="邮箱地址" icon="mail" name="email" type="email" autoComplete="username" defaultValue={hint} required autoFocus={!hint} />
+      <Field label="邮箱" name="email" type="email" autoComplete="username" defaultValue={hint} required autoFocus={!hint} />
       <Field
         label="密码"
-        icon="lock"
         name="password"
         type="password"
         autoComplete="current-password"
@@ -154,7 +131,7 @@ export function LoginForm({ hint, submitLabel, showForgot, onSubmit }: FormProps
         labelAction={showForgot && <Link href="/forgot-password" className="auth-link">忘记密码？</Link>}
       />
       <Button type="submit" className="mt-2 !h-auto min-h-12 w-full !whitespace-normal py-2 break-all" busy={busy}>
-        {submitLabel} <Icon name="arrowRight" />
+        {submitLabel}
       </Button>
     </form>
   );

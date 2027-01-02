@@ -6,9 +6,11 @@ import { MailViewer } from "../components/MailViewer";
 import { AppShell } from "../components/Shell";
 import { OutlookTab } from "./AdminOutlook";
 import {
+  activateRow,
   Badge,
   Button,
   Check,
+  ConfirmAction,
   Copyable,
   Empty,
   EmptyState,
@@ -26,7 +28,7 @@ import {
   UserChecklist,
 } from "../components/ui";
 import { formatDate } from "../session";
-import { Link } from "../router";
+import { Link, queryChoice, updateQuery, useLocation } from "../router";
 
 type MailboxItem = {
   address: string;
@@ -77,33 +79,25 @@ type SystemLog = {
   createdAt: number;
 };
 
-type Tab = "outlook" | "mailboxes" | "services" | "trash" | "settings";
-
-const tabDescriptions: Record<Tab, string> = {
-  outlook: "批量导入格式化 Outlook 邮箱、分组管理、导出并分配给 XAuth 用户收信（用户仅可查阅被分配邮箱，无法自行添加）。",
-  mailboxes: "管理 xmail 收信邮箱，并分配给 XAuth 用户查看邮件与验证码。",
-  services: "全局服务模板可一键关联到各邮箱，方便用户一键直达对应平台的登录入口。",
-  trash: "被软删除的邮箱保存在回收站中，可随时恢复或永久彻底删除。",
-  settings: "收件域名、邮件保留策略与 xmail 审计日志。",
-};
-
 /** Left: description or filters. Right: actions. Wraps on narrow screens. */
 function Toolbar({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      <div className="flex min-w-0 flex-1 basis-[34rem] flex-wrap items-center gap-2">{children}</div>
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
 export function AdminMailPage() {
   const [configured, setConfigured] = useState<boolean | null>(null);
-  const [tab, setTab] = useState<Tab>("mailboxes");
+  const { query } = useLocation();
+  const tab = queryChoice(query, "tab", ["mailboxes", "outlook", "services", "trash", "settings"]);
   const [error, setError] = useState("");
 
-  // Viewing inbox
-  const [viewingInbox, setViewingInbox] = useState<{ address: string; provider: "xmail" | "outlook" } | null>(null);
+  const [inbox, setInbox] = useState<{ address: string; provider: "xmail" | "outlook" } | null>(null);
+  const viewingInbox = inbox && tab === (inbox.provider === "xmail" ? "mailboxes" : "outlook") ? inbox : null;
+  useEffect(() => { setInbox(null); }, [tab]);
 
   useEffect(() => {
     api
@@ -115,9 +109,9 @@ export function AdminMailPage() {
   return (
     <AppShell
       title="邮件中台"
-      description={viewingInbox ? "以管理员身份查看收件箱，查看操作会记入审计日志。" : tabDescriptions[tab]}
+      description={viewingInbox ? "管理员查看邮件会记入操作记录。" : undefined}
       actions={
-        <Link href="/admin/mail-console" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[0.8125rem] font-semibold text-ink shadow-xs transition-colors hover:bg-surface-hover">
+        <Link href="/admin/mail-console" className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-ink bg-surface px-3 text-[0.8125rem] font-semibold hover:bg-surface-hover">
           <Icon name="monitor" className="size-3.5 text-ink-soft" />
           邮箱操作台
         </Link>
@@ -130,7 +124,7 @@ export function AdminMailPage() {
       )}
 
       {!viewingInbox && (
-        <div className="mb-6">
+        <div className="mb-4">
           <Segmented
             label="邮件中台视图"
             options={[
@@ -141,7 +135,7 @@ export function AdminMailPage() {
               ["settings", "邮件设置"],
             ]}
             value={tab}
-            onChange={setTab}
+            onChange={(value) => updateQuery({ tab: value === "mailboxes" ? "" : value, q: "", status: "", group: "" })}
           />
         </div>
       )}
@@ -151,25 +145,21 @@ export function AdminMailPage() {
           address={viewingInbox.address}
           provider={viewingInbox.provider}
           adminMode
-          onBack={() => setViewingInbox(null)}
+          onBack={() => setInbox(null)}
         />
       ) : tab === "outlook" ? (
-        <OutlookTab onOpenInbox={(addr) => setViewingInbox({ address: addr, provider: "outlook" })} />
+        <OutlookTab onOpenInbox={(addr) => setInbox({ address: addr, provider: "outlook" })} />
       ) : configured === null ? (
         !error && <p role="status" className="text-sm text-ink-soft">正在检查邮件服务…</p>
       ) : configured === false ? (
         <EmptyState
           icon="inbox"
           title="尚未连接 xmail"
-          description={
-            <>
-              XAuth 尚未配置 xmail。请在服务器环境变量中设置 <code className="rounded bg-ink/[0.06] px-1 py-0.5 font-mono text-[0.71875rem] text-ink">XMAIL_BASE_URL</code> 与{" "}
-              <code className="rounded bg-ink/[0.06] px-1 py-0.5 font-mono text-[0.71875rem] text-ink">XMAIL_API_KEY</code>，或在“系统设置”中填写后保存。
-            </>
-          }
+          description="连接 xmail 后即可管理自建邮箱。Outlook 邮箱可单独使用。"
+          action={<Link href="/admin/settings?section=xmail" className="auth-link">配置 xmail</Link>}
         />
       ) : tab === "mailboxes" ? (
-        <MailboxesTab onOpenInbox={(addr) => setViewingInbox({ address: addr, provider: "xmail" })} />
+        <MailboxesTab onOpenInbox={(addr) => setInbox({ address: addr, provider: "xmail" })} />
       ) : tab === "services" ? (
         <ServicesTab />
       ) : tab === "trash" ? (
@@ -191,10 +181,12 @@ function MailboxesTab({ onOpenInbox }: { onOpenInbox: (addr: string) => void }) 
   const [grants, setGrants] = useState<Record<string, string[]>>({});
   const [users, setUsers] = useState<User[]>([]);
   const [domains, setDomains] = useState<string[]>([]);
-  const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState<"all" | "active" | "disabled" | "expired" | "unassigned">("all");
+  const { query } = useLocation();
+  const search = query.get("q") ?? "";
+  const filterStatus = queryChoice(query, "status", ["all", "active", "disabled", "expired", "unassigned"]);
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
+  useEffect(() => { setSelected([]); }, [search, filterStatus]);
   const [creatingSingle, setCreatingSingle] = useState(false);
   const [creatingBatch, setCreatingBatch] = useState(false);
   const [editingMailbox, setEditingMailbox] = useState<string | null>(null);
@@ -305,11 +297,8 @@ function MailboxesTab({ onOpenInbox }: { onOpenInbox: (addr: string) => void }) 
       >
         <SearchField
           value={search}
-          onChange={(value) => {
-            setSelected([]);
-            setSearch(value);
-          }}
-          placeholder="搜索邮箱地址或备注..."
+          onChange={(q) => updateQuery({ q }, true)}
+          placeholder="搜索邮箱或备注"
           label="搜索邮箱"
           className="w-full sm:w-64"
         />
@@ -323,53 +312,41 @@ function MailboxesTab({ onOpenInbox }: { onOpenInbox: (addr: string) => void }) 
             ["unassigned", "未分配"],
           ]}
           value={filterStatus}
-          onChange={(value) => {
-            setSelected([]);
-            setFilterStatus(value);
-          }}
+          onChange={(value) => updateQuery({ status: value === "all" ? "" : value })}
         />
       </Toolbar>
 
-      {mailboxes === null && !error ? (
-        <TableSkeleton />
-      ) : mailboxes?.length === 0 ? (
-        <EmptyState
-          icon="inbox"
-          title="还没有邮箱"
-          description="创建邮箱后即可分配给 XAuth 用户，用户会在“我的邮箱”中收到邮件与验证码。"
-          action={
-            <Button size="sm" onClick={() => setCreatingSingle(true)}>
-              <Icon name="plus" className="size-3.5" />
-              添加邮箱
-            </Button>
-          }
-        />
+      {mailboxes === null ? (
+        !error && <TableSkeleton />
+      ) : mailboxes.length === 0 ? (
+        <EmptyState icon="inbox" title="暂无自建邮箱" description="添加后可分配给用户收信。" />
       ) : (
         <div className="panel overflow-hidden">
           {/* Selection bar */}
           {visibleSelected.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 border-b border-stamp/15 bg-stamp/[0.045] px-4 py-2.5">
               <p className="text-[0.8125rem] font-medium text-ink">
-                当前筛选中已选择 <span className="tabular-nums">{visibleSelected.length}</span> 个邮箱
+                已选 <span className="tabular-nums">{visibleSelected.length}</span> 个邮箱
               </p>
               <Button variant="ghost" size="sm" onClick={() => setSelected([])}>
                 取消选择
               </Button>
               <Button variant="danger" size="sm" className="ml-auto" onClick={() => void batchDelete(visibleSelected)}>
                 <Icon name="trash" className="size-3.5" />
-                批量删除选中的 {visibleSelected.length} 个邮箱
+                批量删除
               </Button>
             </div>
           )}
           <div className="overflow-x-auto">
-            <table className="data-table min-w-[980px]">
+            <table className="data-table mail-table" aria-label="xmail 邮箱">
               <thead>
                 <tr>
                   <th scope="col" className="w-10 !pr-0">
                     <input type="checkbox" className="size-4 accent-ink align-middle" checked={allChecked} onChange={(event) => toggleSelectAll(event.target.checked)} aria-label="全选当前列表" />
+                    <span className="min-[960px]:hidden">全选当前列表</span>
                   </th>
-                  {["邮箱地址", "邮箱密码", "备注", "状态", "分配给 (XAuth 用户)", ""].map((h, i) => (
-                    <th key={i} scope="col">
+                  {["邮箱地址", "邮箱密码", "备注", "状态", "已分配用户", "操作"].map((h, i) => (
+                    <th key={i} scope="col" className={h === "操作" ? "text-right" : undefined}>
                       {h}
                     </th>
                   ))}
@@ -381,7 +358,7 @@ function MailboxesTab({ onOpenInbox }: { onOpenInbox: (addr: string) => void }) 
                   const isExpired = m.expiresAt ? m.expiresAt * 1000 < Date.now() : false;
                   const isChecked = selected.includes(m.address);
                   return (
-                    <tr key={m.address} className={isChecked ? "!bg-stamp/[0.035]" : ""}>
+                    <tr key={m.address} className={`action-row ${isChecked ? "!bg-stamp/[0.035]" : ""}`} onClick={(e) => activateRow(e, () => onOpenInbox(m.address))}>
                       <td className="w-10 !pr-0">
                         <input
                           type="checkbox"
@@ -391,14 +368,14 @@ function MailboxesTab({ onOpenInbox }: { onOpenInbox: (addr: string) => void }) 
                           aria-label={`选择 ${m.address}`}
                         />
                       </td>
-                      <td>
+                      <td className="row-title">
                         <button
                           type="button"
                           onClick={() => onOpenInbox(m.address)}
-                          className="group flex max-w-[18rem] items-center gap-2 rounded text-left"
+                          className="group flex max-w-full items-center gap-2 rounded text-left"
                           title="点击打开收件箱"
                         >
-                          <span className="truncate font-mono text-[0.78125rem] font-semibold text-ink underline-offset-2 group-hover:text-stamp group-hover:underline">{m.address}</span>
+                          <span className="text-sm font-medium text-stamp underline underline-offset-2 [overflow-wrap:anywhere]">{m.address}</span>
                         </button>
                         {m.expiresAt && (
                           <p className={`mt-0.5 text-xs ${isExpired ? "text-void" : "text-ink-faint"}`}>
@@ -407,11 +384,11 @@ function MailboxesTab({ onOpenInbox }: { onOpenInbox: (addr: string) => void }) 
                           </p>
                         )}
                       </td>
-                      <td>
+                      <td data-row-control>
                         <MailboxPasswordCell address={m.address} />
                       </td>
-                      <td className="text-ink-soft">
-                        <p className="max-w-[14rem] truncate" title={m.note || undefined}>
+                      <td className={m.note ? "text-ink-soft" : "optional-empty"}>
+                        <p className="text-[0.8125rem] [overflow-wrap:anywhere]" title={m.note || undefined}>
                           {m.note || <span className="text-ink-faint">—</span>}
                         </p>
                       </td>
@@ -425,9 +402,7 @@ function MailboxesTab({ onOpenInbox }: { onOpenInbox: (addr: string) => void }) 
                             已过期
                           </Badge>
                         ) : (
-                          <Badge tone="seal" dot>
-                            正常
-                          </Badge>
+                          <span className="text-[0.8125rem] text-ink-soft">正常</span>
                         )}
                       </td>
                       <td>
@@ -436,20 +411,18 @@ function MailboxesTab({ onOpenInbox }: { onOpenInbox: (addr: string) => void }) 
                         ) : (
                           <div className="flex max-w-[16rem] flex-wrap gap-1">
                             {assigned.map((uid) => (
-                              <Badge key={uid} tone="plain">
-                                {userMap.get(uid) || uid}
-                              </Badge>
+                              <span key={uid} className="text-[0.8125rem] [overflow-wrap:anywhere]">{userMap.get(uid) || uid}</span>
                             ))}
                           </div>
                         )}
                       </td>
-                      <td className="text-right whitespace-nowrap">
-                        <div className="flex justify-end gap-0.5">
+                      <td className="row-actions text-right whitespace-nowrap">
+                        <div className="flex flex-wrap justify-end gap-0.5">
                           <Button variant="ghost" size="sm" className="!text-stamp hover:!bg-stamp/[0.07]" onClick={() => onOpenInbox(m.address)}>
                             收件箱
                           </Button>
                           <Button variant="ghost" size="sm" onClick={() => setEditingMailbox(m.address)}>
-                            管理 / 分配
+                            管理与分配
                           </Button>
                           <Button variant="ghost" size="sm" className="hover:text-void" onClick={() => void softDelete(m.address)}>
                             删除
@@ -463,7 +436,7 @@ function MailboxesTab({ onOpenInbox }: { onOpenInbox: (addr: string) => void }) 
             </table>
           </div>
           {filtered?.length === 0 && <p className="p-8 text-center text-sm text-ink-soft">暂无匹配的邮箱。</p>}
-          {mailboxes && mailboxes.length > 0 && (
+          {mailboxes.length > 0 && (search || filterStatus !== "all") && (
             <div className="border-t border-line bg-desk/30 px-4 py-2.5 text-xs text-ink-soft">
               显示 <span className="tabular-nums">{filtered?.length ?? 0}</span> / <span className="tabular-nums">{mailboxes.length}</span> 个邮箱
             </div>
@@ -548,7 +521,7 @@ function MailboxPasswordCell({ address }: { address: string }) {
   };
 
   return (
-    <div className="flex min-w-[11rem] items-center gap-2">
+    <div className="flex min-w-0 max-w-[15rem] flex-wrap items-center gap-2">
       {visible && password ? (
         <>
           <Copyable value={password} label={`${address} 的邮箱密码`} />
@@ -614,7 +587,6 @@ function CreateMailboxDialog({
       open={open}
       onClose={onClose}
       title="添加邮箱"
-      description="在 xmail 中创建一个新的收信邮箱。"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -645,7 +617,7 @@ function CreateMailboxDialog({
               @
             </span>
             {domains.length > 0 ? (
-              <select value={domain} onChange={(e) => setDomain(e.target.value)} aria-label="域名" className="field w-[46%] max-w-[220px] font-mono text-[0.8125rem]">
+              <select value={domain} onChange={(e) => setDomain(e.target.value)} aria-label="域名" className="field w-[46%] max-w-[220px] text-[0.8125rem]">
                 {domains.map((d) => (
                   <option key={d} value={d}>
                     {d}
@@ -659,7 +631,7 @@ function CreateMailboxDialog({
                 placeholder="域名"
                 aria-label="域名"
                 required
-                className="field w-[46%] max-w-[220px] font-mono text-[0.8125rem]"
+                className="field w-[46%] max-w-[220px] text-[0.8125rem]"
               />
             )}
           </div>
@@ -806,7 +778,7 @@ function BatchCreateDialog({
                 <label htmlFor={`${id}-domain`} className="mb-1.5 block text-[0.8125rem] font-medium text-ink">
                   域名
                 </label>
-                <select id={`${id}-domain`} value={domain} onChange={(e) => setDomain(e.target.value)} className="field font-mono text-[0.8125rem]">
+                <select id={`${id}-domain`} value={domain} onChange={(e) => setDomain(e.target.value)} className="field text-[0.8125rem]">
                   {domains.map((d) => (
                     <option key={d} value={d}>
                       {d}
@@ -936,19 +908,23 @@ function MailboxDetailDialog({
     }
   };
 
+  const [changingPassword, setChangingPassword] = useState(false);
   const regeneratePassword = async () => {
-    if (!window.confirm("确定重新生成随机密码？")) return;
+    setChangingPassword(true);
     try {
       const res = await api.adminMail<{ password: string }>("POST", `/mailboxes/${encodeURIComponent(address)}/password`);
       setPlainPassword(res.password);
       toast("已重新生成随机密码");
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setChangingPassword(false);
     }
   };
 
   const setManualPassword = async () => {
-    if (!newPassword.trim()) return;
+    if (changingPassword || !newPassword.trim()) return;
+    setChangingPassword(true);
     try {
       await api.adminMail("POST", `/mailboxes/${encodeURIComponent(address)}/password`, {
         password: newPassword.trim(),
@@ -958,6 +934,8 @@ function MailboxDetailDialog({
       toast("已更新邮箱密码");
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -1010,6 +988,7 @@ function MailboxDetailDialog({
       onClose={onClose}
       wide
       title="管理邮箱"
+      dismissible={!busy && !changingPassword}
       description={address}
       footer={
         <>
@@ -1020,7 +999,7 @@ function MailboxDetailDialog({
           <Button variant="ghost" onClick={onClose}>
             取消
           </Button>
-          <Button onClick={() => void saveDetailsAndGrants()} busy={busy}>
+          <Button onClick={() => void saveDetailsAndGrants()} disabled={!detail || changingPassword} busy={busy}>
             保存更改
           </Button>
         </>
@@ -1031,151 +1010,145 @@ function MailboxDetailDialog({
           <Notice>{error}</Notice>
         </div>
       )}
-      <div className="divide-y divide-line">
-        {/* Basic Info */}
-        <DialogBlock icon="edit" title="邮箱设置">
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="备注" value={note} onChange={(e) => setNote(e.target.value)} placeholder="如 业务邮箱" />
-              <div>
-                <label htmlFor={`${id}-exp`} className="mb-1.5 block text-[0.8125rem] font-medium text-ink">
-                  到期日期
-                </label>
-                <div className="flex items-center gap-2">
-                  <input id={`${id}-exp`} type="date" value={expiresAtDate} onChange={(e) => setExpiresAtDate(e.target.value)} aria-describedby={`${id}-exp-hint`} className="field min-w-0 flex-1" />
-                  {expiresAtDate && (
-                    <Button variant="ghost" size="sm" className="hover:text-void" onClick={() => setExpiresAtDate("")} title="清除到期时间" aria-label="清除到期时间">
-                      清除
-                    </Button>
-                  )}
+      {!detail ? (!error && <p role="status">正在加载邮箱…</p>) : (
+        <div className="divide-y divide-line">
+          {/* Basic Info */}
+          <DialogBlock icon="edit" title="邮箱设置">
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="备注" value={note} onChange={(e) => setNote(e.target.value)} placeholder="如 业务邮箱" />
+                <div>
+                  <label htmlFor={`${id}-exp`} className="mb-1.5 block text-[0.8125rem] font-medium text-ink">
+                    到期日期
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input id={`${id}-exp`} type="date" value={expiresAtDate} onChange={(e) => setExpiresAtDate(e.target.value)} aria-describedby={`${id}-exp-hint`} className="field min-w-0 flex-1" />
+                    {expiresAtDate && (
+                      <Button variant="ghost" size="sm" className="hover:text-void" onClick={() => setExpiresAtDate("")} title="清除到期时间" aria-label="清除到期时间">
+                        清除
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
+              <p id={`${id}-exp-hint`} className="-mt-2 text-[0.8125rem] text-ink-soft sm:ml-[calc(50%+0.5rem)]">
+                留空表示永久有效。过期后用户将无法读取邮件。
+              </p>
+              <div className="rounded-xl border border-line bg-desk/30 px-3.5 py-3">
+                <Check label="启用此邮箱" description="禁用后普通用户将无法访问此收件箱。" checked={isActive} onChange={setIsActive} />
+              </div>
             </div>
-            <p id={`${id}-exp-hint`} className="-mt-2 text-[0.8125rem] text-ink-soft sm:ml-[calc(50%+0.5rem)]">
-              留空表示永久有效。过期后用户将无法读取邮件。
-            </p>
-            <div className="rounded-xl border border-line bg-desk/30 px-3.5 py-3">
-              <Check label="启用此邮箱" description="禁用后普通用户将无法访问此收件箱。" checked={isActive} onChange={setIsActive} />
-            </div>
-          </div>
-        </DialogBlock>
+          </DialogBlock>
 
-        <DialogBlock
-          icon="lock"
-          title="邮箱密码"
-          aside={
-            <Button variant="ghost" size="sm" className="-my-1 !text-stamp hover:!bg-stamp/[0.07]" onClick={() => void regeneratePassword()}>
-              <Icon name="refresh" className="size-3.5" />
-              重新生成随机密码
-            </Button>
-          }
-        >
-          <div className="space-y-3">
-            {plainPassword ? (
-              <Copyable value={plainPassword} label="邮箱密码" />
-            ) : (
-              <Empty icon="lock">当前未设置明文密码。</Empty>
-            )}
-            <div className="flex gap-2">
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="设置新密码"
-                aria-label="设置新密码"
-                autoComplete="new-password"
-                className="field min-w-0 flex-1"
-              />
-              <Button variant="secondary" className="!h-10" size="sm" onClick={() => void setManualPassword()} disabled={!newPassword.trim()}>
-                修改密码
-              </Button>
-            </div>
-          </div>
-        </DialogBlock>
-
-        {/* User Allocation */}
-        <DialogBlock icon="users" title="分配给用户 (XAuth)" aside={<Badge tone={assignedUserIds.length > 0 ? "stamp" : "plain"}>已选择 {assignedUserIds.length} 人</Badge>}>
-          <p className="mb-3 text-[0.8125rem] leading-5 text-ink-soft">只有被勾选的用户能在其账户页的“我的邮箱”中查阅并接收此邮箱的验证码与邮件。</p>
-          <UserChecklist users={users} selected={assignedUserIds} onChange={setAssignedUserIds} />
-        </DialogBlock>
-
-        {/* Linked Services */}
-        <DialogBlock
-          icon="link"
-          title="快捷服务入口"
-          aside={
-            <Button variant="ghost" size="sm" className="-my-1 !text-stamp hover:!bg-stamp/[0.07]" onClick={() => setShowCustomService(!showCustomService)}>
-              {showCustomService ? (
-                "收起自定义服务"
+          <DialogBlock icon="lock" title="邮箱密码">
+            <div className="space-y-3">
+              {plainPassword ? (
+                <Copyable value={plainPassword} label="邮箱密码" />
               ) : (
-                <>
-                  <Icon name="plus" className="size-3.5" />
-                  自定义服务
-                </>
+                <Empty icon="lock">暂无可显示的密码。</Empty>
               )}
-            </Button>
-          }
-        >
-          <div className="space-y-3">
-            {showCustomService ? (
-              <div className="space-y-3 rounded-xl border border-line bg-desk/30 p-4">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="服务名称" value={customServiceName} onChange={(e) => setCustomServiceName(e.target.value)} placeholder="如 内部CRM" />
-                  <Field label="登录链接" value={customServiceUrl} onChange={(e) => setCustomServiceUrl(e.target.value)} placeholder="https://crm.example.com" />
-                </div>
-                <Field label="备注" value={customServiceNote} onChange={(e) => setCustomServiceNote(e.target.value)} placeholder="选填" />
-                <div className="flex justify-end gap-2 pt-1">
-                  <Button variant="ghost" size="sm" onClick={() => setShowCustomService(false)}>
-                    取消
-                  </Button>
-                  <Button size="sm" onClick={() => void addCustomService()} disabled={!customServiceName.trim() || !customServiceUrl.trim()}>
-                    添加服务
-                  </Button>
-                </div>
-              </div>
-            ) : (
               <div className="flex gap-2">
-                <select value={selectedTemplateId} onChange={(e) => setSelectedTemplateId(e.target.value)} aria-label="选择全局服务模板" className="field min-w-0 flex-1 text-sm">
-                  <option value="">-- 选择全局服务模板绑定 --</option>
-                  {templates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.loginUrl})
-                    </option>
-                  ))}
-                </select>
-                <Button variant="secondary" size="sm" className="!h-10" onClick={() => void bindServiceTemplate()} disabled={!selectedTemplateId}>
-                  绑定
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="设置新密码"
+                  aria-label="设置新密码"
+                  autoComplete="new-password"
+                  className="field min-w-0 flex-1"
+                />
+                <Button variant="secondary" className="!h-10" size="sm" onClick={() => void setManualPassword()} disabled={changingPassword || !newPassword.trim()}>
+                  修改密码
                 </Button>
               </div>
-            )}
+              <ConfirmAction label="生成随机密码" warning="新密码会立即替换旧密码。" confirm="确认替换" busy={changingPassword} onConfirm={regeneratePassword} />
+            </div>
+          </DialogBlock>
 
-            {detail?.services && detail.services.length > 0 ? (
-              <div className="divide-y divide-line/80 rounded-xl border border-line bg-surface px-3.5 py-3">
-                {detail.services.map((sv) => (
-                  <ListRow
-                    key={sv.id}
-                    icon={sv.isCustom ? "link" : "globe"}
-                    title={sv.name}
-                    badge={sv.isCustom ? <Badge>自定义</Badge> : <Badge tone="ink">模板</Badge>}
-                    meta={
-                      <a href={sv.loginUrl} target="_blank" rel="noreferrer" className="font-mono text-[0.71875rem] hover:text-ink hover:underline">
-                        {sv.loginUrl}
-                      </a>
-                    }
-                    action={
-                      <Button variant="ghost" size="sm" className="hover:text-void" onClick={() => void removeService(sv.id)}>
-                        解除绑定
-                      </Button>
-                    }
-                  />
-                ))}
-              </div>
-            ) : (
-              <Empty icon="link">暂无挂载的业务服务。</Empty>
-            )}
-          </div>
-        </DialogBlock>
-      </div>
+          {/* User Allocation */}
+          <DialogBlock icon="users" title="分配给用户">
+            <p className="mb-3 text-[0.8125rem] leading-5 text-ink-soft">选中的用户可查看邮件和验证码。</p>
+            <UserChecklist users={users} selected={assignedUserIds} onChange={setAssignedUserIds} />
+          </DialogBlock>
+
+          {/* Linked Services */}
+          <DialogBlock
+            icon="link"
+            title="快捷服务入口"
+            aside={
+              <Button variant="ghost" size="sm" className="-my-1 !text-stamp hover:!bg-stamp/[0.07]" onClick={() => setShowCustomService(!showCustomService)}>
+                {showCustomService ? (
+                  "收起自定义服务"
+                ) : (
+                  <>
+                    <Icon name="plus" className="size-3.5" />
+                    自定义服务
+                  </>
+                )}
+              </Button>
+            }
+          >
+            <div className="space-y-3">
+              {showCustomService ? (
+                <div className="space-y-3 rounded-xl border border-line bg-desk/30 p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="服务名称" value={customServiceName} onChange={(e) => setCustomServiceName(e.target.value)} placeholder="如 内部CRM" />
+                    <Field label="登录链接" value={customServiceUrl} onChange={(e) => setCustomServiceUrl(e.target.value)} placeholder="https://crm.example.com" />
+                  </div>
+                  <Field label="备注" value={customServiceNote} onChange={(e) => setCustomServiceNote(e.target.value)} placeholder="选填" />
+                  <div className="flex justify-end gap-2 pt-1">
+                    <Button variant="ghost" size="sm" onClick={() => setShowCustomService(false)}>
+                      取消
+                    </Button>
+                    <Button size="sm" onClick={() => void addCustomService()} disabled={!customServiceName.trim() || !customServiceUrl.trim()}>
+                      添加服务
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <select value={selectedTemplateId} onChange={(e) => setSelectedTemplateId(e.target.value)} aria-label="选择全局服务模板" className="field min-w-0 flex-1 text-sm">
+                    <option value="">-- 选择全局服务模板绑定 --</option>
+                    {templates.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.loginUrl})
+                      </option>
+                    ))}
+                  </select>
+                  <Button variant="secondary" size="sm" className="!h-10" onClick={() => void bindServiceTemplate()} disabled={!selectedTemplateId}>
+                    绑定
+                  </Button>
+                </div>
+              )}
+
+              {detail?.services && detail.services.length > 0 ? (
+                <div className="divide-y divide-line/80 rounded-xl border border-line bg-surface px-3.5 py-3">
+                  {detail.services.map((sv) => (
+                    <ListRow
+                      key={sv.id}
+                      icon={sv.isCustom ? "link" : "globe"}
+                      title={sv.name}
+                      badge={sv.isCustom ? <Badge>自定义</Badge> : <Badge tone="ink">模板</Badge>}
+                      meta={
+                        <a href={sv.loginUrl} target="_blank" rel="noreferrer" className="font-mono text-[0.71875rem] hover:text-ink hover:underline">
+                          {sv.loginUrl}
+                        </a>
+                      }
+                      action={
+                        <Button variant="ghost" size="sm" className="hover:text-void" onClick={() => void removeService(sv.id)}>
+                          解除绑定
+                        </Button>
+                      }
+                    />
+                  ))}
+                </div>
+              ) : (
+                <Empty icon="link">暂无挂载的业务服务。</Empty>
+              )}
+            </div>
+          </DialogBlock>
+        </div>
+      )}
     </Dialog>
   );
 }
@@ -1205,7 +1178,7 @@ function ServicesTab() {
   }, []);
 
   const deleteTemplate = async (t: TemplateItem) => {
-    if (!window.confirm(`确定删除模板“${t.name}”？这会级联解除所有关联邮箱上的该服务。`)) return;
+    if (!window.confirm(`确定删除模板“${t.name}”？所有邮箱都将移除此服务入口。`)) return;
     try {
       await api.adminMail("DELETE", `/services/${encodeURIComponent(t.id)}`);
       toast(`已删除模板 ${t.name}`);
@@ -1233,7 +1206,7 @@ function ServicesTab() {
       {templates === null && !error ? (
         <TableSkeleton rows={3} />
       ) : templates?.length === 0 ? (
-        <EmptyState icon="globe" title="暂无服务模板。" description="新建模板后，可在邮箱的“管理 / 分配”中一键绑定。" action={addButton} />
+        <EmptyState icon="globe" title="暂无服务模板" description="模板可为多个邮箱添加同一个登录链接。" action={addButton} />
       ) : (
         <>
           <Toolbar actions={addButton}>
@@ -1246,7 +1219,7 @@ function ServicesTab() {
               <thead>
                 <tr>
                   {["服务名称", "登录链接", "备注", ""].map((h, i) => (
-                    <th key={i} scope="col">
+                    <th key={i} scope="col" className={h === "操作" ? "text-right" : undefined}>
                       {h}
                     </th>
                   ))}
@@ -1254,8 +1227,8 @@ function ServicesTab() {
               </thead>
               <tbody>
                 {templates?.map((t) => (
-                  <tr key={t.id}>
-                    <td>
+                  <tr key={t.id} className="action-row" onClick={(e) => activateRow(e, () => setEditing(t))}>
+                    <td className="row-title">
                       <div className="flex items-center gap-3">
                         <IconTile name="globe" />
                         <span className="font-medium">{t.name}</span>
@@ -1263,15 +1236,15 @@ function ServicesTab() {
                     </td>
                     <td className="max-w-[20rem]">
                       <a href={t.loginUrl} target="_blank" rel="noreferrer" className="group inline-flex max-w-full items-center gap-1.5 text-ink-soft hover:text-ink">
-                        <span className="truncate font-mono text-[0.75rem] group-hover:underline">{t.loginUrl}</span>
+                        <span className="break-all font-mono text-xs underline">{t.loginUrl}</span>
                         <span aria-hidden="true" className="text-[0.6875rem] text-ink-faint">
                           ↗
                         </span>
                       </a>
                     </td>
                     <td className="text-ink-soft">{t.note || <span className="text-ink-faint">—</span>}</td>
-                    <td className="text-right whitespace-nowrap">
-                      <div className="flex justify-end gap-0.5">
+                    <td className="row-actions text-right whitespace-nowrap">
+                      <div className="flex flex-wrap justify-end gap-0.5">
                         <Button variant="ghost" size="sm" onClick={() => setEditing(t)}>
                           编辑
                         </Button>
@@ -1450,7 +1423,7 @@ function TrashTab() {
       {items === null && !error ? (
         <TableSkeleton rows={3} />
       ) : items?.length === 0 ? (
-        <EmptyState icon="trash" title="回收站为空。" description="从邮箱列表删除的邮箱会先进入这里，可随时恢复。" />
+        <EmptyState icon="trash" title="回收站为空" />
       ) : (
         <>
           <Toolbar
@@ -1473,7 +1446,7 @@ function TrashTab() {
               <thead>
                 <tr>
                   {["邮箱地址", "删除时间", "备注", ""].map((h, i) => (
-                    <th key={i} scope="col">
+                    <th key={i} scope="col" className={h === "操作" ? "text-right" : undefined}>
                       {h}
                     </th>
                   ))}
@@ -1482,11 +1455,11 @@ function TrashTab() {
               <tbody>
                 {items?.map((item) => (
                   <tr key={item.address}>
-                    <td className="font-mono text-[0.78125rem] font-semibold text-ink-soft">{item.address}</td>
-                    <td className="whitespace-nowrap text-ink-soft">{item.deletedAt ? formatDate(new Date(item.deletedAt * 1000).toISOString()) : "—"}</td>
+                    <td className="row-title font-medium [overflow-wrap:anywhere]">{item.address}</td>
+                    <td data-label="删除时间" className="whitespace-nowrap text-ink-soft">{item.deletedAt ? formatDate(new Date(item.deletedAt * 1000).toISOString()) : "—"}</td>
                     <td className="text-ink-soft">{item.note || <span className="text-ink-faint">—</span>}</td>
-                    <td className="text-right whitespace-nowrap">
-                      <div className="flex justify-end gap-0.5">
+                    <td className="row-actions text-right whitespace-nowrap">
+                      <div className="flex flex-wrap justify-end gap-0.5">
                         <Button variant="ghost" size="sm" className="!text-stamp hover:!bg-stamp/[0.07]" onClick={() => void restore(item.address)}>
                           <Icon name="history" className="size-3.5" />
                           恢复
@@ -1510,20 +1483,6 @@ function TrashTab() {
 // -------------------------------------------------------------
 // Settings Tab
 // -------------------------------------------------------------
-
-function StatCard({ icon, label, value, muted }: { icon: IconName; label: string; value: number; muted?: boolean }) {
-  return (
-    <div className="panel flex items-start justify-between gap-3 p-4 sm:p-5">
-      <div className="min-w-0">
-        <p className="eyebrow truncate">{label}</p>
-        <p className={`mt-2 text-2xl leading-none font-semibold tracking-tight tabular-nums sm:text-[1.75rem] ${muted ? "text-ink-soft" : "text-ink"}`}>{value}</p>
-      </div>
-      <span className="hidden sm:block">
-        <IconTile name={icon} />
-      </span>
-    </div>
-  );
-}
 
 function SettingsTab() {
   const toast = useToast();
@@ -1607,7 +1566,7 @@ function SettingsTab() {
   };
 
   const cleanLogs = async (scope: "3d" | "7d" | "all") => {
-    if (!window.confirm(`确定清理日志 (${scope})？`)) return;
+    if (!window.confirm(scope === "all" ? "确定清空全部操作记录？" : "确定清理 3 天前的操作记录？")) return;
     try {
       await api.adminMail("DELETE", `/system/logs?scope=${scope}`);
       toast("日志已清理");
@@ -1618,6 +1577,8 @@ function SettingsTab() {
   };
 
   // Orphaned grants (in XAuth but missing in xmail)
+  if (!settings) return error ? <Notice>{error}</Notice> : <TableSkeleton rows={3} />;
+
   const orphaned = grants.filter((g) => g.status === "missing" || g.status === "trashed");
 
   const cleanupOrphaned = async () => {
@@ -1637,23 +1598,13 @@ function SettingsTab() {
     <div className="space-y-5">
       {error && <Notice>{error}</Notice>}
 
-      {/* Stats Summary */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-5">
-        {stats ? (
-          <>
-            <StatCard icon="inbox" label="活跃邮箱" value={stats.totalMailboxes} />
-            <StatCard icon="mail" label="总收件数" value={stats.totalEmails} />
-            <StatCard icon="trash" label="回收站中邮箱" value={stats.deletedMailboxes} muted />
-          </>
-        ) : (
-          [0, 1, 2].map((i) => (
-            <div key={i} aria-hidden="true" className="panel p-4 sm:p-5">
-              <span className="block h-3 w-16 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
-              <span className="mt-3 block h-6 w-10 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
-            </div>
-          ))
-        )}
-      </div>
+      {stats && (
+        <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-soft tabular-nums">
+          <span>活跃邮箱 {stats.totalMailboxes}</span>
+          <span>收件总数 {stats.totalEmails}</span>
+          <Link className="underline" href="/admin/mail?tab=trash">回收站 {stats.deletedMailboxes}</Link>
+        </p>
+      )}
 
       {/* Orphaned Grants Cleanup */}
       {orphaned.length > 0 && (
@@ -1673,14 +1624,14 @@ function SettingsTab() {
             </div>
           </div>
           <Button variant="danger" size="sm" onClick={() => void cleanupOrphaned()}>
-            一键清理失效记录
+            清理失效记录
           </Button>
         </div>
       )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         {/* Domain Management */}
-        <Section icon="globe" title="收件域名设置" description="添加域名后，还需要在 Cloudflare Email Routing 中将该域名规则路由到 xmail 的 Email Worker 才能正常接收邮件。">
+        <Section icon="globe" title="收件域名" description="请在 Cloudflare Email Routing 将域名指向 xmail 的 Email Worker。">
           <form onSubmit={addDomain} className="flex gap-2">
             <input
               value={newDomain}
@@ -1696,13 +1647,12 @@ function SettingsTab() {
             </Button>
           </form>
 
-          <div className="mt-4 divide-y divide-line/80 overflow-hidden rounded-xl border border-line bg-surface">
+          <div className="mt-3 divide-y divide-line/80">
             {settings?.domains?.map((d) => {
               const isDefault = d === settings.defaultDomain;
               return (
-                <div key={d} className="flex items-center gap-3 px-3.5 py-2.5">
-                  <Icon name="globe" className="size-4 text-ink-faint" />
-                  <span className="min-w-0 flex-1 truncate font-mono text-[0.78125rem] font-medium text-ink">{d}</span>
+                <div key={d} className="flex flex-wrap items-center gap-2 py-2">
+                  <span className="min-w-0 flex-1 basis-28 break-all font-mono text-[0.8125rem]">{d}</span>
                   {isDefault && (
                     <Badge tone="ink" dot>
                       默认
@@ -1730,8 +1680,8 @@ function SettingsTab() {
         {/* Retention Settings */}
         <Section
           icon="clock"
-          title="邮件自动保留天数"
-          description="超过该天数的非星标邮件将由 xmail 定期清理；星标邮件将永久保留。"
+          title="邮件保留策略"
+          description="到期后自动清理，星标邮件永久保留。"
           onSubmit={updateRetention}
           footer={
             <Button type="submit" size="sm" busy={busy}>
@@ -1756,7 +1706,7 @@ function SettingsTab() {
       <Section
         icon="history"
         title="xmail 审计日志"
-        description="最近 20 条 xmail 侧的管理操作。"
+        description="最近 20 条管理操作。"
         action={
           <div className="flex items-center gap-0.5">
             <Button variant="ghost" size="sm" onClick={() => void cleanLogs("3d")}>

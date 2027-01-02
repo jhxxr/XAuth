@@ -1,6 +1,6 @@
-import { Component, lazy, Suspense, useEffect, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { AppShell, Centered } from "./components/Shell";
-import { Button, EmptyState, Notice } from "./components/ui";
+import { Button, Notice } from "./components/ui";
 import { Link, navigate, useLocation } from "./router";
 import { useSession } from "./session";
 
@@ -26,6 +26,12 @@ const UserTotpPage = lazy(() => import("./pages/UserTotp").then((page) => ({ def
 const UsersPage = lazy(() => import("./pages/Users").then((page) => ({ default: page.UsersPage })));
 
 function PageLoading() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 180);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
   return (
     <div role="status" className="grid min-h-dvh place-items-center text-sm text-ink-soft">
       正在加载页面…
@@ -72,9 +78,7 @@ export function App() {
       </Centered>
     );
   }
-  if (!session) {
-    return <Centered><div role="status" aria-live="polite" className="text-sm text-ink-soft">正在连接 XAuth…</div></Centered>;
-  }
+  if (!session) return <PageLoading />;
   const user = session.user;
 
   const route = () => {
@@ -120,7 +124,7 @@ export function App() {
         if (!user.isAdmin) {
           return (
             <AppShell title="需要管理员权限">
-              <EmptyState icon="shield" title="没有访问权限" description="只有管理员可以管理用户和应用。" action={<Link href="/account" className="text-sm font-medium text-stamp hover:underline">返回我的账户</Link>} />
+              <Link href="/account" className="auth-link">返回我的账户</Link>
             </AppShell>
           );
         }
@@ -138,16 +142,7 @@ export function App() {
 
     return (
       <AppShell title="找不到页面">
-        <EmptyState
-          icon="link"
-          title="这个地址不存在"
-          description="链接可能已失效，或者页面已经移动。"
-          action={
-            <Link href="/account" className="text-sm font-medium text-stamp hover:underline">
-              返回我的账户
-            </Link>
-          }
-        />
+        <Link href="/account" className="auth-link">返回我的账户</Link>
       </AppShell>
     );
   };

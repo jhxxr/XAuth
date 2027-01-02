@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useId } from "react";
 import { ApiError, api, errorMessage, type EmailDetail, type EmailItem, type OutlookMethod, type VerificationCodeResult } from "../api";
+import { queryChoice, updateQuery, useLocation } from "../router";
+import { useToast } from "./Dialog";
 import { Icon } from "./Icon";
 import { Avatar, Badge, Button, IconTile, Notice, Segmented } from "./ui";
 
@@ -34,6 +36,7 @@ const starOn = "text-amber";
 
 /** A copy button for a verification code, with a visible "copied" state. */
 function CopyCode({ value }: { value: string }) {
+  const toast = useToast();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -42,10 +45,11 @@ function CopyCode({ value }: { value: string }) {
       setTimeout(() => setCopied(false), 1600);
     } catch {
       setCopied(false);
+      toast("无法自动复制，请手动复制验证码");
     }
   };
   return (
-    <Button variant="secondary" size="sm" onClick={copy} aria-label="复制验证码" className={copied ? "!border-seal/30 !text-seal" : ""}>
+    <Button variant="secondary" size="sm" onClick={copy} aria-label="复制验证码" className={`min-w-24 ${copied ? "!border-seal/30 !text-seal" : ""}`}>
       <Icon name={copied ? "check" : "copy"} className="size-3.5" />
       {copied ? "已复制" : "复制"}
       <span aria-live="polite" className="sr-only">
@@ -71,6 +75,8 @@ type MailboxSummary = {
 };
 
 export function MailViewer({ address, provider = "xmail", adminMode = false, onBack, autoRefreshSeconds = 0, showCleanup = true, showAddress = true }: MailViewerProps) {
+  const { query } = useLocation();
+  const toast = useToast();
   const isOutlook = provider === "outlook";
   const [emails, setEmails] = useState<EmailItem[] | null>(null);
   const [summary, setSummary] = useState<MailboxSummary | null>(null);
@@ -78,9 +84,9 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
   const [codeLoading, setCodeLoading] = useState(false);
   const [selectedEmail, setSelectedEmail] = useState<EmailDetail | null>(null);
   const [search, setSearch] = useState("");
-  const [filterRead, setFilterRead] = useState<string>("");
-  const [filterStarred, setFilterStarred] = useState(false);
-  const [outlookMethod, setOutlookMethod] = useState<OutlookMethod>("auto");
+  const filterRead = queryChoice(query, "read", ["", "true", "false"]);
+  const filterStarred = query.get("starred") === "1";
+  const outlookMethod: OutlookMethod = queryChoice(query, "method", ["auto", "graph", "imap_new", "imap_old"]);
   const [usedMethod, setUsedMethod] = useState<string>("");
   const [error, setError] = useState("");
   const [refreshRequired, setRefreshRequired] = useState(false);
@@ -89,6 +95,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
   const searchId = useId();
   const readerRef = useRef<HTMLDivElement>(null);
   const refreshingRef = useRef(false);
+  const listRequest = useRef(0);
   const emailRequestRef = useRef(0);
 
   const loadSummary = async () => {
@@ -110,6 +117,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
   };
 
   const loadEmails = async () => {
+    const request = ++listRequest.current;
     setLoading(true);
     setError("");
     setRefreshRequired(false);
@@ -119,6 +127,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
         const res = adminMode
           ? await api.adminOutlookEmails(address, outlookMethod, 25)
           : await api.myOutlookEmails(address, outlookMethod, 25);
+        if (request !== listRequest.current) return;
         const list = res.items || [];
         setEmails(list);
         setUsedMethod(res.method || "");
@@ -129,30 +138,22 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
             unread: list.filter((x) => !x.isRead).length,
           },
         });
-      } else if (adminMode) {
-        const queryParams = new URLSearchParams();
-        if (search) queryParams.set("q", search);
-        if (filterRead) queryParams.set("is_read", filterRead);
-        if (filterStarred) queryParams.set("is_starred", "true");
-        queryParams.set("limit", "50");
-        const res = await api.adminMail<{ items: EmailItem[] }>(
-          "GET",
-          `/mailboxes/${encodeURIComponent(address)}/emails?${queryParams.toString()}`,
-        );
-        setEmails(res.items || []);
       } else {
-        let q = "?limit=50";
-        if (search) q += `&q=${encodeURIComponent(search)}`;
-        if (filterRead) q += `&is_read=${filterRead}`;
-        if (filterStarred) q += `&is_starred=true`;
-        const res = await api.myEmails(address, q);
-        setEmails(res.items || []);
+        const params = new URLSearchParams({ limit: "50" });
+        if (search) params.set("q", search);
+        if (filterRead) params.set("is_read", filterRead);
+        if (filterStarred) params.set("is_starred", "true");
+        const res = adminMode
+          ? await api.adminMail<{ items: EmailItem[] }>("GET", `/mailboxes/${encodeURIComponent(address)}/emails?${params}`)
+          : await api.myEmails(address, `?${params}`);
+        if (request === listRequest.current) setEmails(res.items || []);
       }
     } catch (err) {
+      if (request !== listRequest.current) return;
       setError(errorMessage(err));
       setRefreshRequired(isOutlook && err instanceof ApiError && err.code === "outlook_stale_message");
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
   };
 
@@ -180,10 +181,14 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
   useEffect(() => {
     emailRequestRef.current++;
     setSelectedEmail(null);
-    void loadSummary();
+    setEmails(null);
     void loadEmails();
-    void loadLatestCode();
   }, [address, provider, filterRead, filterStarred, outlookMethod]);
+
+  useEffect(() => {
+    void loadSummary();
+    void loadLatestCode();
+  }, [address, provider]);
 
   // Read the latest filters without restarting the timer while typing.
   const refreshRef = useRef<() => Promise<unknown>>(() => Promise.resolve());
@@ -207,14 +212,15 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
     if (selectedEmail && el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
   }, [selectedEmail?.id]);
 
-  const deleteEmail = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    if (isOutlook) return;
+  const deleteEmail = async (id: string) => {
+    if (isOutlook || !adminMode) return;
     if (!window.confirm("确定删除这封邮件？")) return;
     try {
       await api.adminMail("DELETE", `/emails/${encodeURIComponent(id)}`);
       setEmails((prev) => prev?.filter((x) => x.id !== id) ?? null);
-      if (selectedEmail?.id === id) setSelectedEmail(null);
+      setSelectedEmail((current) => current?.id === id ? null : current);
+      void loadSummary();
+      toast("邮件已删除");
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -229,7 +235,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
     setCleaningUp(true);
     try {
       const res = await api.adminMail<{ deleted: number; days: number }>("POST", "/emails/cleanup", { days });
-      alert(`已成功清理 ${res.deleted} 封旧邮件（${res.days} 天前）。`);
+      toast(`已清理 ${res.deleted} 封旧邮件`);
       void loadEmails();
       void loadSummary();
     } catch (err) {
@@ -276,8 +282,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
     }
   };
 
-  const toggleStar = async (e: React.MouseEvent, item: EmailItem) => {
-    e.stopPropagation();
+  const toggleStar = async (item: Pick<EmailItem, "id" | "isStarred">) => {
     if (isOutlook) return;
     try {
       const nextStar = !item.isStarred;
@@ -286,10 +291,11 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
       } else {
         await api.toggleEmailStar(item.id, nextStar);
       }
-      setEmails((prev) => prev?.map((x) => (x.id === item.id ? { ...x, isStarred: nextStar } : x)) ?? null);
-      if (selectedEmail?.id === item.id) {
-        setSelectedEmail({ ...selectedEmail, isStarred: nextStar });
-      }
+      setEmails((prev) => prev?.flatMap((x) => {
+        if (x.id !== item.id) return [x];
+        return filterStarred && !nextStar ? [] : [{ ...x, isStarred: nextStar }];
+      }) ?? null);
+      setSelectedEmail((current) => current?.id === item.id ? { ...current, isStarred: nextStar } : current);
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -308,10 +314,12 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
         }) ?? null
       : emails;
 
+  // On phones the message replaces the list, including its toolbar.
+  const listOnly = selectedEmail ? "hidden @3xl:block" : "";
   return (
-    <div className="@container space-y-5">
+    <div className="@container space-y-4">
       {/* Top Bar */}
-      <div>
+      <div className={listOnly}>
         {onBack && (
           <Button variant="ghost" size="sm" onClick={onBack} className="mb-3 -ml-2.5">
             <Icon name="back" className="size-4" />
@@ -319,34 +327,28 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
           </Button>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <div className="flex min-w-0 flex-1 basis-64 items-center gap-3.5">
+          <div className={`flex min-w-0 flex-1 items-center gap-3 ${showAddress ? "basis-64" : ""}`}>
             {showAddress && <IconTile name="inbox" tone="stamp" />}
             <div className="min-w-0">
               {showAddress && <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate font-mono text-[0.9375rem] font-semibold text-ink" title={address}>
+                <p className="text-base font-semibold text-ink [overflow-wrap:anywhere]" title={address}>
                   {address}
                 </p>
-                {isOutlook && <Badge tone="stamp">Outlook</Badge>}
-                {isOutlook && usedMethod && <Badge tone="seal">{methodLabels[usedMethod] ?? usedMethod}</Badge>}
+                {isOutlook && <span className="text-sm text-ink-soft">Outlook</span>}
+                {isOutlook && usedMethod && <span className="text-[0.8125rem] text-ink-soft">{methodLabels[usedMethod] ?? usedMethod}</span>}
               </div>}
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                {summary?.stats ? (
-                  <>
-                    <Badge>共 {summary.stats.total} 封</Badge>
-                    <Badge tone={summary.stats.unread > 0 ? "stamp" : "plain"} dot={summary.stats.unread > 0}>
-                      {summary.stats.unread} 封未读
-                    </Badge>
-                  </>
-                ) : (
-                  <span aria-hidden="true" className="h-[1.1875rem] w-28 animate-pulse rounded-full bg-ink/[0.06] motion-reduce:animate-none" />
-                )}
-              </div>
+              {summary?.stats && (
+                <div className="flex flex-wrap items-center gap-3 text-[0.8125rem] text-ink-soft">
+                  <span>{isOutlook ? "最近" : "共"} {summary.stats.total} 封</span>
+                  {summary.stats.unread > 0 && <Badge tone="stamp">{summary.stats.unread} 封未读</Badge>}
+                </div>
+              )}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {adminMode && !isOutlook && showCleanup && (
               <Button variant="ghost" size="sm" className="hover:text-void" onClick={() => void cleanupEmails()} busy={cleaningUp}>
-                {!cleaningUp && <Icon name="trash" className="size-3.5" />}
+                <Icon name="trash" className="size-3.5" />
                 清理旧邮件
               </Button>
             )}
@@ -360,7 +362,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
               }}
               busy={loading}
             >
-              {!loading && <Icon name="refresh" className="size-3.5" />}
+              <Icon name="refresh" className="size-3.5" />
               刷新收件箱
             </Button>
           </div>
@@ -369,7 +371,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
         {/* Attached Services Quick Links */}
         {summary?.services && summary.services.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="eyebrow mr-1">快捷服务入口</span>
+            <span className="field-label mr-1">快捷服务入口</span>
             {summary.services.map((sv, idx) => (
               <a
                 key={idx}
@@ -402,32 +404,27 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
       )}
 
       {/* Latest verification code banner */}
-      {code?.code ? (
-        <div className="rounded-[14px] border border-stamp/30 bg-gradient-to-br from-stamp/[0.09] via-stamp/[0.04] to-transparent p-4 shadow-xs sm:px-5">
+      {code?.code && (!selectedEmail || !code.emailId || code.emailId !== selectedEmail.id) ? (
+        <div className={`${listOnly} rounded-xl bg-stamp/[0.07] p-4 sm:px-5`}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <span aria-hidden="true" className="hidden size-11 shrink-0 place-items-center rounded-xl border border-stamp/20 bg-surface text-stamp shadow-xs @md:grid">
               <Icon name="shield" className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="eyebrow !text-stamp">最新收到的验证码</p>
-              <p className="mt-1.5 font-mono text-[1.625rem] leading-none font-semibold tracking-[0.18em] text-stamp tabular-nums sm:text-[1.875rem]">{code.code}</p>
+              <p className="field-label !text-stamp">最新收到的验证码</p>
+              <p className="mt-1.5 font-mono text-[clamp(1.125rem,6.5cqw,1.75rem)] leading-none font-semibold tracking-[0.1em] text-stamp tabular-nums">{code.code}</p>
               <p className="mt-2 truncate text-xs text-ink-soft">
-                {[code.from ? `来自 ${code.fromName || code.from}` : "", formatDate(code.receivedAt || 0)].filter(Boolean).join(" · ")}
+                {code.from && <span className="mr-3">来自 {code.fromName || code.from}</span>}{formatDate(code.receivedAt || 0)}
               </p>
             </div>
             <CopyCode value={code.code} />
           </div>
         </div>
-      ) : codeLoading ? (
-        <div className="flex items-center gap-2.5 rounded-[14px] border border-dashed border-line-strong bg-surface-subtle/60 px-4 py-3 text-[0.8125rem] text-ink-soft">
-          <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" aria-hidden="true" />
-          正在检查最新验证码...
-        </div>
       ) : null}
 
       <div className="panel overflow-hidden">
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-subtle/65 px-3 py-2.5 sm:px-4">
+        <div className={`${selectedEmail ? "hidden @3xl:flex" : "flex"} flex-wrap items-center gap-2 border-b border-line bg-surface-subtle/65 px-3 py-2.5 sm:px-4`}>
           <div className="relative min-w-0 flex-1 basis-56">
             <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
             <input
@@ -438,9 +435,9 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !isOutlook) void loadEmails();
               }}
-              placeholder="搜索主题、发件人..."
+              placeholder="搜索主题或发件人"
               aria-label="搜索邮件"
-              className="field !h-9 !pr-16 !pl-9 text-sm"
+              className={`field !h-10 !pl-9 text-sm ${isOutlook ? "" : "!pr-16"}`}
             />
             {!isOutlook && (
               <button
@@ -452,7 +449,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
               </button>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2 [&>[role=group]]:w-auto">
             {isOutlook ? (
               <Segmented
                 label="Outlook 取信方式"
@@ -463,7 +460,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
                   ["imap_old", "旧版 IMAP"],
                 ]}
                 value={outlookMethod}
-                onChange={setOutlookMethod}
+                onChange={(value) => updateQuery({ method: value === "auto" ? "" : value }, true)}
               />
             ) : (
               <>
@@ -475,13 +472,13 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
                     ["true", "已读"],
                   ]}
                   value={filterRead}
-                  onChange={setFilterRead}
+                  onChange={(read) => updateQuery({ read }, true)}
                 />
                 <button
                   type="button"
                   aria-pressed={filterStarred}
-                  onClick={() => setFilterStarred((cur) => !cur)}
-                  className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border px-3 text-[0.8125rem] font-medium transition-colors ${
+                  onClick={() => updateQuery({ starred: filterStarred ? "" : "1" }, true)}
+                  className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-[0.8125rem] font-medium transition-colors ${
                     filterStarred ? "border-amber/35 bg-amber/[0.1] text-amber" : "border-line bg-surface text-ink-soft hover:text-ink"
                   }`}
                 >
@@ -500,21 +497,21 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
               <ul aria-hidden="true" className="divide-y divide-line/70">
                 {[0, 1, 2, 3].map((i) => (
                   <li key={i} className="flex gap-3 px-5 py-4">
-                    <span className="size-7 shrink-0 animate-pulse rounded-full bg-ink/[0.06] motion-reduce:animate-none" />
+                    <span className="size-7 shrink-0 rounded-full bg-ink/[0.06]" />
                     <span className="flex-1 space-y-2">
-                      <span className="block h-3 w-1/3 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
-                      <span className="block h-3 w-3/4 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
+                      <span className="block h-3 w-1/3 rounded bg-ink/[0.06]" />
+                      <span className="block h-3 w-3/4 rounded bg-ink/[0.06]" />
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-            {visibleEmails?.length === 0 && (
+            {!loading && !error && visibleEmails?.length === 0 && (
               <div className="flex flex-col items-center px-6 py-14 text-center">
                 <span aria-hidden="true" className="grid size-11 place-items-center rounded-xl border border-dashed border-line-strong text-ink-faint">
                   <Icon name="inbox" className="size-5" />
                 </span>
-                <p className="mt-3 text-[0.8125rem] text-ink-soft">收件箱里暂时没有符合条件的邮件。</p>
+                <p className="mt-3 text-[0.8125rem] text-ink-soft">{search || filterRead || filterStarred ? "没有匹配的邮件，请调整筛选条件。" : "暂无邮件。"}</p>
               </div>
             )}
             <ul className="divide-y divide-line/70">
@@ -527,7 +524,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
                     data-mail-item
                     className={`group relative transition-colors ${
                       active
-                        ? "bg-stamp/[0.07] before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-stamp"
+                        ? "bg-stamp/[0.12]"
                         : !item.isRead
                           ? "bg-surface hover:bg-surface-hover/60"
                           : "hover:bg-surface-hover/50"
@@ -577,8 +574,8 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
                         {adminMode && (
                           <button
                             type="button"
-                            onClick={(e) => void deleteEmail(e, item.id)}
-                            className="grid size-7 place-items-center rounded-md text-ink-faint opacity-0 transition-[opacity,color,background-color] group-hover:opacity-100 hover:bg-void/[0.06] hover:text-void focus-visible:opacity-100"
+                            onClick={() => void deleteEmail(item.id)}
+                            className="grid size-7 place-items-center rounded-md text-ink-faint hover:bg-void/[0.06] hover:text-void"
                             title="删除邮件"
                             aria-label="删除邮件"
                           >
@@ -588,7 +585,7 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
                         {/* Star toggle */}
                         <button
                           type="button"
-                          onClick={(e) => void toggleStar(e, item)}
+                          onClick={() => void toggleStar(item)}
                           className={`grid size-7 place-items-center rounded-md transition-colors hover:bg-ink/[0.05] ${item.isStarred ? starOn : "text-ink-faint hover:text-amber"}`}
                           aria-label={item.isStarred ? "取消星标" : "标记星标"}
                           aria-pressed={item.isStarred}
@@ -613,42 +610,11 @@ export function MailViewer({ address, provider = "xmail", adminMode = false, onB
                 email={selectedEmail}
                 adminMode={adminMode}
                 onClose={() => { emailRequestRef.current++; setSelectedEmail(null); }}
-                onDelete={
-                  !isOutlook && adminMode
-                    ? () => {
-                        if (!window.confirm("确定删除这封邮件？")) return;
-                        void api.adminMail("DELETE", `/emails/${encodeURIComponent(selectedEmail.id)}`).then(() => {
-                          setEmails((prev) => prev?.filter((x) => x.id !== selectedEmail.id) ?? null);
-                          setSelectedEmail(null);
-                        });
-                      }
-                    : undefined
-                }
-                onToggleStar={
-                  !isOutlook
-                    ? () => {
-                        const next = !selectedEmail.isStarred;
-                        setSelectedEmail({ ...selectedEmail, isStarred: next });
-                        setEmails((prev) => prev?.map((x) => (x.id === selectedEmail.id ? { ...x, isStarred: next } : x)) ?? null);
-                        if (adminMode) {
-                          void api.adminMail("POST", `/emails/${selectedEmail.id}/star`, { isStarred: next });
-                        } else {
-                          void api.toggleEmailStar(selectedEmail.id, next);
-                        }
-                      }
-                    : undefined
-                }
+                onDelete={!isOutlook && adminMode ? () => void deleteEmail(selectedEmail.id) : undefined}
+                onToggleStar={!isOutlook ? () => void toggleStar(selectedEmail) : undefined}
               />
             ) : (
-              <div className="m-auto flex flex-col items-center px-6 py-16 text-center">
-                <span aria-hidden="true" className="relative grid size-14 place-items-center">
-                  <span className="absolute inset-0 rounded-2xl border border-line bg-surface shadow-xs" />
-                  <span className="absolute -inset-2 rounded-[1.25rem] border border-dashed border-line" />
-                  <Icon name="mail" className="relative size-6 text-ink-faint" />
-                </span>
-                <p className="mt-6 text-sm font-medium text-ink">选择一封邮件开始阅读</p>
-                <p className="mt-1 max-w-xs text-[0.8125rem] leading-5 text-ink-soft">邮件中识别到的验证码会高亮显示，可一键复制。</p>
-              </div>
+              !!visibleEmails?.length && <p className="m-auto p-6 text-sm text-ink-soft">选择邮件查看内容</p>
             )}
           </div>
         </div>
@@ -724,22 +690,22 @@ function EmailReader({
             </button>
           </div>
         </div>
-        <div className="mt-4 flex items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <Avatar text={sender} />
-          <dl className="min-w-0 flex-1 text-[0.8125rem] leading-5">
+          <dl className="min-w-0 flex-1 basis-44 text-[0.8125rem] leading-5">
             <div className="flex min-w-0 items-baseline">
               <dt className="sr-only">发件人：</dt>
-              <dd className="min-w-0 truncate">
+              <dd className="min-w-0 [overflow-wrap:anywhere]">
                 <span className="font-semibold text-ink">{sender}</span>
-                {email.fromName && <span className="ml-1.5 font-mono text-[0.71875rem] text-ink-soft">&lt;{email.from}&gt;</span>}
+                {email.fromName && <span className="block text-xs text-ink-soft">&lt;{email.from}&gt;</span>}
               </dd>
             </div>
             <div className="flex min-w-0 items-baseline gap-1 text-ink-soft">
               <dt className="shrink-0">收件人：</dt>
-              <dd className="min-w-0 truncate font-mono text-[0.71875rem]">{email.to || email.mailbox}</dd>
+              <dd className="min-w-0 text-xs [overflow-wrap:anywhere]">{email.to || email.mailbox}</dd>
             </div>
           </dl>
-          <p className="shrink-0 self-start text-xs text-ink-faint tabular-nums">
+          <p className="ml-auto shrink-0 self-start text-xs text-ink-faint tabular-nums">
             <span className="sr-only">时间：</span>
             {formatDate(email.createdAt)}
           </p>
@@ -750,8 +716,8 @@ function EmailReader({
       {email.verificationCode && (
         <div className="mx-5 mt-5 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border border-stamp/25 bg-stamp/[0.05] px-4 py-3 sm:mx-6">
           <div className="min-w-0 flex-1">
-            <p className="eyebrow !text-stamp">提取到验证码</p>
-            <p className="mt-1.5 font-mono text-2xl leading-none font-semibold tracking-[0.16em] text-stamp tabular-nums">{email.verificationCode}</p>
+            <p className="field-label !text-stamp">提取到验证码</p>
+            <p className="mt-1.5 font-mono text-[clamp(1rem,5cqw,1.5rem)] leading-none font-semibold tracking-[0.08em] text-stamp tabular-nums">{email.verificationCode}</p>
           </div>
           <CopyCode value={email.verificationCode} />
         </div>
@@ -763,7 +729,7 @@ function EmailReader({
           <Segmented
             label="正文显示方式"
             options={[
-              ["html", "富文本预览（安全沙箱）"],
+              ["html", "富文本"],
               ["text", "纯文本"],
             ]}
             value={viewHtml ? "html" : "text"}

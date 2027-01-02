@@ -37,7 +37,7 @@ function ThemeSwitch({ compact = false, className = "" }: { compact?: boolean; c
         type="button"
         onClick={cycle}
         aria-label={`切换主题（当前：${current.label}）`}
-        title={`主题：${current.label}（点击切换）`}
+        title={`当前主题为${current.label}`}
         className={`grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-print bg-[#fffef9] text-print transition-colors hover:bg-white ${className}`}
       >
         <Icon name={current.icon} className="size-4" />
@@ -123,7 +123,7 @@ function NavLinks({ items, path, onPick }: { items: NavItem[]; path: string; onP
   ));
 }
 
-function Navigation() {
+function Navigation({ wide }: { wide: boolean }) {
   const { path } = useLocation();
   const { session, setUser } = useSession();
   const [menu, setMenu] = useState<"account" | "admin" | "all" | null>(null);
@@ -146,7 +146,7 @@ function Navigation() {
   };
 
   return (
-    <header className="site-header">
+    <header className={wide ? "site-header workspace-default" : "site-header"}>
       <Link href="/account" aria-label="XAuth 账户"><Brand /></Link>
       <nav className="top-tabs" aria-label="主导航">
         <NavLinks items={tabs} path={path} />
@@ -194,7 +194,7 @@ function Navigation() {
             <Avatar text={displayName(user)} src={user.avatarUrl} size="lg" />
             <div className="min-w-0">
               <p className="truncate font-semibold">{displayName(user)}</p>
-              <p className="truncate text-sm text-ink-soft">{user.email}</p>
+              {user.name && <p className="break-all text-sm text-ink-soft">{user.email}</p>}
             </div>
           </div>
         )}
@@ -203,7 +203,7 @@ function Navigation() {
             if ((menu === "admin" && i === 0) || (menu === "account" && i > 0)) return null;
             return (
               <div key={g.label}>
-                <p className="eyebrow mb-2">{g.label}</p>
+                <p className="field-label mb-2">{g.label}</p>
                 <div className="drawer-links">
                   <NavLinks items={g.items} path={path} onPick={close} />
                 </div>
@@ -234,13 +234,13 @@ export function AppShell({ title, description, actions, width = "default", child
   useEffect(() => { document.title = `${title} · XAuth`; }, [title]);
   return (
     <>
-      <Navigation />
-      <main className={`workspace page-in workspace-${width}`}>
+      <Navigation wide={width === "default"} />
+      <main className={`workspace workspace-${width}`}>
         {width !== "dashboard" && (
           <div className="page-heading">
-            <div className="min-w-0 max-w-2xl">
+            <div className="min-w-0">
               <h1>{title}</h1>
-              {description && <p className="mt-2 text-sm leading-6 text-ink-soft">{description}</p>}
+              {description && <p className="mt-1 text-sm leading-5 text-ink-soft">{description}</p>}
             </div>
             {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
           </div>

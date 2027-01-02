@@ -3,19 +3,17 @@ import { Icon } from "./Icon";
 
 type AuthPanelProps = {
   title: string;
-  subtitle?: string;
   children: ReactNode;
   footer?: ReactNode;
   status?: ReactNode;
 };
 
-export function AuthPanel({ title, subtitle, children, footer, status }: AuthPanelProps) {
+export function AuthPanel({ title, children, footer, status }: AuthPanelProps) {
   useEffect(() => { document.title = `${title} · XAuth`; }, [title]);
   return (
     <article>
       <header className="mb-6">
         <h1>{title}</h1>
-        {subtitle && <p className="mt-2 text-[0.9375rem] text-ink-soft">{subtitle}</p>}
         {status}
       </header>
       {children}

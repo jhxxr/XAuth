@@ -45,29 +45,32 @@ export function UserTotpPage() {
   return (
     <AppShell
       title="验证器"
-      description="共享验证器由管理员分配。私人验证器只有你自己能看到，管理员也不能分配给别人。"
       actions={<Button onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />添加私人验证器</Button>}
     >
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
       {clockWarning && <div className="mb-4"><Notice tone="info">{clockWarning}</Notice></div>}
-      {rows?.length === 0 && (
+      {!rows && !error && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="正在加载验证器">
+          <div className="skeleton h-32" />
+        </div>
+      )}
+      {rows?.length === 0 && !error && (
         <EmptyState
           icon="timer"
           title="还没有验证器"
-          description="还没有分配给你的验证器。你可以添加一个只有自己能用的。"
-          action={<Button variant="secondary" onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />添加私人验证器</Button>}
+          description="私人验证器只有你能查看。"
         />
       )}
       <div className="space-y-8">
         {shared.length > 0 && (
           <section>
-            <h2 className="eyebrow mb-3">管理员分配 · {shared.length}</h2>
+            <h2 className="mb-3 font-semibold">管理员分配</h2>
             {grid(shared)}
           </section>
         )}
         {mine.length > 0 && (
           <section>
-            <h2 className="eyebrow mb-3">私人 · {mine.length}</h2>
+            <h2 className="mb-3 font-semibold">私人</h2>
             {grid(mine)}
           </section>
         )}

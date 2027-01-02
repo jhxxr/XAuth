@@ -29,6 +29,23 @@ export function useLocation() {
   return { path: url.pathname, query: url.searchParams };
 }
 
+/** Change list controls without scrolling the page or dropping unrelated URL parameters. */
+export function updateQuery(values: Record<string, string>, replace = false) {
+  const url = new URL(location.href);
+  for (const [key, value] of Object.entries(values)) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  if (url.href === location.href) return;
+  if (replace) history.replaceState(history.state, "", url);
+  else history.pushState(null, "", url);
+  notify();
+}
+
+export function queryChoice<const T extends string>(query: URLSearchParams, key: string, choices: readonly [T, ...T[]]): T {
+  return choices.find((value) => value === query.get(key)) ?? choices[0];
+}
+
 /** Full-page navigation, used when leaving the web app (e.g. back to an OIDC client). */
 export function leave(to: string) {
   window.location.assign(to);

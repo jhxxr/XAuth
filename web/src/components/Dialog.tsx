@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Button } from "./ui";
 import { Icon } from "./Icon";
 
 type DialogProps = {
@@ -37,13 +38,13 @@ export function Dialog({ open, onClose, title, children, footer, dismissible = t
       }}
     >
       {open && (
-        <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
-          <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
+        <div className="flex max-h-[calc(100dvh-2rem-4px)] flex-col">
+          <div className="flex items-start justify-between shrink-0 gap-4 border-b border-line px-4 py-3 sm:px-6">
             <div className="min-w-0">
               <h2 id={titleId} className="break-all text-base leading-7 font-semibold tracking-tight">
                 {title}
               </h2>
-              {description && <p className="mt-0.5 text-[0.8125rem] text-ink-soft">{description}</p>}
+              {description && <p className="mt-0.5 text-[0.8125rem] text-ink-soft [overflow-wrap:anywhere]">{description}</p>}
             </div>
             {dismissible && (
               <button
@@ -56,11 +57,20 @@ export function Dialog({ open, onClose, title, children, footer, dismissible = t
               </button>
             )}
           </div>
-          <div className="overflow-y-auto px-6 py-5">{children}</div>
-          {footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-[15px] border-t border-line bg-surface-subtle/75 px-6 py-3.5">{footer}</div>}
+          <div className="overflow-y-auto overscroll-contain p-4 sm:px-6 sm:py-5">{children}</div>
+          {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line bg-surface-subtle/75 px-4 py-3 sm:px-6">{footer}</div>}
         </div>
       )}
     </dialog>
+  );
+}
+
+export function FormActions({ form, label, busy, onClose }: { form: string; label: string; busy: boolean; onClose: () => void }) {
+  return (
+    <>
+      <Button variant="ghost" disabled={busy} onClick={onClose}>取消</Button>
+      <Button type="submit" form={form} busy={busy}>{label}</Button>
+    </>
   );
 }
 
@@ -82,11 +92,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast && (
           <p
             key={toast.key}
-            className="toast-in flex max-w-full items-center gap-2.5 rounded-2xl border-2 border-edge bg-primary px-4 py-3 text-sm font-medium break-all text-primary-ink shadow-card"
+            className="flex max-w-full items-center gap-2.5 rounded-2xl border-2 border-edge bg-primary px-4 py-3 text-sm font-medium break-all text-primary-ink shadow-card"
           >
-            <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-current/10 text-primary-ink">
-              <Icon name="check" className="size-3" />
-            </span>
             {toast.msg}
           </p>
         )}

@@ -94,40 +94,40 @@ export function AdminMailConsolePage() {
   return (
     <AppShell
       title="邮箱操作台"
-      description="创建一个邮箱，直接查看密码、邮件和验证码。创建新的会保留旧邮箱；删除只影响当前邮箱。"
-      actions={<>
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => setReload((value) => value + 1)}><Icon name="refresh" className="size-3.5" />重新加载后缀</Button>
-        <Link href="/admin/mail" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[0.8125rem] font-semibold text-ink shadow-xs transition-colors hover:bg-surface-hover"><Icon name="inbox" className="size-3.5 text-ink-soft" />邮件中台</Link>
-      </>}
+      actions={configured !== false && (
+        <Button variant="secondary" size="sm" disabled={busy} onClick={() => setReload((value) => value + 1)}>
+          <Icon name="refresh" className="size-4" />{configured ? "刷新邮箱后缀" : "重新连接"}
+        </Button>
+      )}
     >
       <div className="space-y-5">
         {error && <Notice>{error}</Notice>}
         {configured === false ? (
-          <EmptyState icon="inbox" title="尚未连接 xmail" description="先在系统设置中配置 xmail 地址与 API Key，再使用自建邮箱操作台。" action={<Link href="/admin/settings" className="text-sm font-medium text-stamp hover:underline">前往系统设置</Link>} />
+          <EmptyState icon="inbox" title="尚未连接 xmail" description="连接 xmail 后即可创建邮箱并查看来信。" action={<Link href="/admin/settings?section=xmail" className="auth-link">配置 xmail</Link>} />
         ) : configured === null ? (
-          <div role="status" className="panel p-6 text-sm text-ink-soft">{loading ? "正在连接邮件服务…" : "连接失败，请重新加载。"}</div>
+          loading && <div role="status" className="panel p-6 text-sm text-ink-soft">正在连接邮件服务…</div>
         ) : (
           <>
             <section className="panel space-y-5 p-4 sm:p-5" aria-label="邮箱操作">
               <form onSubmit={(event) => { event.preventDefault(); void create(); }} className="flex flex-wrap items-end gap-3">
                 <div className="min-w-0 flex-1 basis-64">
                   <label htmlFor={`${id}-domain`} className="mb-1.5 block text-[0.8125rem] font-medium">新邮箱后缀</label>
-                  <select id={`${id}-domain`} value={domain} onChange={(event) => setDomain(event.target.value)} disabled={busy || !domains.length} className="field min-w-0 font-mono text-sm" required>
+                  <select id={`${id}-domain`} value={domain} onChange={(event) => setDomain(event.target.value)} disabled={busy || !domains.length} className="field min-w-0 text-sm" required>
                     {!domains.length && <option value="">{loading ? "正在加载…" : "暂无可用后缀"}</option>}
                     {domains.map((item) => <option key={item} value={item}>@{item}</option>)}
                   </select>
                 </div>
                 <Button type="submit" busy={action === "create"} disabled={busy || !domains.includes(domain)}>
-                  {action !== "create" && <Icon name="plus" />}创建新的
+                  <Icon name="plus" />创建邮箱
                 </Button>
                 <Button variant="danger" disabled={busy || !current} busy={action === "delete"} onClick={() => void remove()} title="删除当前邮箱，不会创建或切换到其他邮箱">
-                  {action !== "delete" && <Icon name="trash" />}删除此邮箱
+                  <Icon name="trash" />删除此邮箱
                 </Button>
               </form>
               {!loading && !domains.length ? (
-                <p className="text-sm text-ink-soft">尚无收件域名，请在<Link href="/admin/mail" className="mx-1 text-stamp hover:underline">邮件中台 → 邮件设置</Link>中添加后缀后重新加载。</p>
+                <p className="text-sm text-ink-soft">尚无收件域名，请在<Link href="/admin/mail?tab=settings" className="mx-1 text-stamp underline">邮件设置</Link>中添加后缀后重新加载。</p>
               ) : (
-                <p className="text-xs leading-5 text-ink-soft">地址和密码由 xmail 自动生成。点击“创建新的”只会新建并使用一个邮箱，旧邮箱可在邮件中台继续管理。</p>
+                <p className="text-xs leading-5 text-ink-soft">每次创建一个邮箱，旧邮箱保留在邮件中台。</p>
               )}
               {current && <MailboxCredentials key={current.address} mailbox={current} />}
             </section>
@@ -137,9 +137,7 @@ export function AdminMailConsolePage() {
                 <Check label="每 10 秒自动收信（后台暂停）" checked={autoRefresh} onChange={setAutoRefresh} />
                 <MailViewer key={current.address} address={current.address} adminMode autoRefreshSeconds={autoRefresh ? 10 : 0} showCleanup={false} showAddress={false} />
               </section>
-            ) : (
-              <EmptyState icon="mail" title="点击“创建新的”开始使用" description="选好后缀，一键创建邮箱后，这里会显示该邮箱的邮件列表；删除后不会自动创建另一个邮箱。" />
-            )}
+            ) : null}
           </>
         )}
       </div>

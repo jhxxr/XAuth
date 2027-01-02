@@ -5,9 +5,9 @@ import { Dialog, useToast } from "../components/Dialog";
 import { Icon, type IconName } from "../components/Icon";
 import { MailViewer } from "../components/MailViewer";
 import { AppShell, Guardian } from "../components/Shell";
-import { Badge, Button, Empty, Notice } from "../components/ui";
+import { Badge, ConfirmAction, Empty, Notice } from "../components/ui";
 import { Link } from "../router";
-import { displayName, formatDate, useSession } from "../session";
+import { formatDate, useSession } from "../session";
 import { useMailboxes, type UnifiedMailbox } from "../useMailboxes";
 import { supportsPasskeys } from "../webauthn";
 import { useTotpEntries } from "../useTotpEntries";
@@ -29,7 +29,7 @@ function Identity({ user, keyCount }: { user: User; keyCount: number | null }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="flex items-center gap-2">
-            <span className="truncate" title={displayName(user)}>你好，{displayName(user)}</span>
+            <span className="truncate" title={user.name || "我的账户"}>{user.name || "我的账户"}</span>
             {user.emailVerified && (
               <svg role="img" aria-label="邮箱已验证" className="size-[.78em] shrink-0" viewBox="0 0 24 24">
                 <path d="M9 3q3-3.9 6 0 4.5-.5 5 4 3.8 2 1.5 6 1.2 4.6-3.4 5.5-1.7 4.6-6.1 2.6-4.4 2-6.1-2.6Q1.3 17.6 2.5 13 .2 9 4 7q.5-4.5 5-4Z" fill="currentColor" />
@@ -47,7 +47,7 @@ function Identity({ user, keyCount }: { user: User; keyCount: number | null }) {
         </Link>
       </div>
       <div className="identity-tags">
-        <span><Icon name="shield" />{user.isAdmin ? "管理员" : "成员"}</span>
+        {user.isAdmin && <span><Icon name="shield" />管理员</span>}
         {supportsPasskeys() ? (
           <Link href="/settings?section=passkeys">
             <Icon name="key" />{keyCount === null ? "通行密钥" : keyCount ? `${keyCount} 把通行密钥` : "绑定通行密钥"}
@@ -77,7 +77,7 @@ function Devices({ sessions, error, onReload }: { sessions: DeviceSession[] | nu
   const [selected, setSelected] = useState<DeviceSession | null>(null);
   const [busy, setBusy] = useState(false);
   const revoke = async (row: DeviceSession) => {
-    if (row.current || !window.confirm(`退出设备「${deviceInfo(row.userAgent).name}」？`)) return;
+    if (row.current || busy) return;
     setBusy(true);
     try {
       await api.deleteSession(row.id);
@@ -102,7 +102,7 @@ function Devices({ sessions, error, onReload }: { sessions: DeviceSession[] | nu
               <span className="row-icon"><Icon name={icon} className="size-[1.35rem]" /></span>
               <span className="min-w-0 flex-1">
                 <strong className="block truncate">{name}</strong>
-                <span className="block truncate text-xs text-ink-soft">{browser}{row.ip && ` · ${row.ip}`}</span>
+                <span className="block truncate text-xs text-ink-soft">{browser}{row.ip && <span className="ml-2">{row.ip}</span>}</span>
               </span>
               {row.current ? <Badge tone="seal" dot>当前设备</Badge> :
                 <time className="text-xs text-ink-soft" dateTime={row.lastSeen}>{lastSeen.format(new Date(row.lastSeen))}</time>}
@@ -110,15 +110,15 @@ function Devices({ sessions, error, onReload }: { sessions: DeviceSession[] | nu
             </button>
           );
         })}
-      <Dialog open={!!selected} onClose={() => setSelected(null)} title="设备详情">
+      <Dialog dismissible={!busy} open={!!selected} onClose={() => setSelected(null)} title="设备详情">
         {selected && (
           <div className="grid gap-4 text-sm">
-            <strong>{deviceInfo(selected.userAgent).name} · {deviceInfo(selected.userAgent).browser}</strong>
-            <p className="break-all">{selected.userAgent}</p>
+            <strong>{deviceInfo(selected.userAgent).name} 上的 {deviceInfo(selected.userAgent).browser}</strong>
+            <details><summary>浏览器信息</summary><p className="mt-2 break-all text-ink-soft">{selected.userAgent}</p></details>
             <p>IP 地址　{selected.ip || "本地"}</p>
             <p>上次活动　{new Date(selected.lastSeen).toLocaleString("zh-CN")}</p>
             {selected.current ? <p className="text-seal">当前设备</p> :
-              <Button variant="danger" busy={busy} onClick={() => revoke(selected)}>退出这台设备</Button>}
+              <ConfirmAction label="退出这台设备" warning="这台设备需要重新登录。" confirm="确认退出" busy={busy} onConfirm={() => revoke(selected)} />}
           </div>
         )}
       </Dialog>
@@ -148,7 +148,7 @@ export function AccountPage() {
   const [keyCount, setKeyCount] = useState<number | null>(null);
   const [apps, setApps] = useState<DashboardApp[] | null>(null);
   const [appsError, setAppsError] = useState("");
-  const [revoking, setRevoking] = useState("");
+  const [revoking, setRevoking] = useState(false);
   const [revokeError, setRevokeError] = useState("");
   const { mailboxes, error: mailError } = useMailboxes(user?.id);
   const { rows, error, clockWarning } = useTotpEntries(api.myTotp);
@@ -181,9 +181,9 @@ export function AccountPage() {
   }, [user?.id]);
 
   const revokeApp = async (grant: Grant) => {
-    if (!window.confirm(`撤销应用「${grant.clientName}」的登录授权？这不会影响管理员分配。`)) return;
+    if (revoking) return;
     setRevokeError("");
-    setRevoking(grant.clientId);
+    setRevoking(true);
     try {
       await api.revokeGrant(grant.clientId);
       setPanel(null);
@@ -192,7 +192,7 @@ export function AccountPage() {
     } catch (e) {
       setRevokeError(errorMessage(e));
     } finally {
-      setRevoking("");
+      setRevoking(false);
     }
   };
 
@@ -224,21 +224,21 @@ export function AccountPage() {
               <span className="row-icon"><Icon name="mail" /></span>
               <span className="min-w-0 flex-1">
                 <strong className="block break-all">{m.address}</strong>
-                <span className="block text-xs text-ink-soft">
-                  {m.provider === "outlook" ? "Outlook" : "xmail"} · {m.remark && `${m.remark} · `}分配于 {formatDate(m.assignedAt)}
+                <span className="flex flex-wrap gap-x-3 text-xs text-ink-soft [overflow-wrap:anywhere]">
+                  <span>{m.provider === "outlook" ? "Outlook" : "xmail"}</span>{m.remark && <span>{m.remark}</span>}
                 </span>
               </span>
               {m.status === "disabled" ? <Badge tone="void">已停用</Badge> : <Icon name="chevron" />}
             </button>
         ))}
       </Dialog>
-      <Dialog open={panel === "apps"} onClose={() => setPanel(null)} title="应用授权" description="管理员分配的应用和你已授权的应用。">
+      <Dialog dismissible={!revoking} open={panel === "apps"} onClose={() => setPanel(null)} title="应用授权">
         {revokeError && <Notice>{revokeError}</Notice>}
         {appsError && <Notice>{appsError} <button type="button" className="underline" onClick={loadApps}>重试</button></Notice>}
         {!apps && !appsError && <p role="status">正在加载应用…</p>}
         {apps?.length === 0 && <Empty icon="apps">还没有分配的应用或登录授权。</Empty>}
         {apps?.map(({ clientId, clientName, assigned, grant }) => (
-          <div key={clientId} className="dashboard-row">
+          <div key={clientId} className="dashboard-row flex-wrap">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <strong className="break-all">{clientName}</strong>
@@ -246,9 +246,9 @@ export function AccountPage() {
                 {grant?.refresh && <Badge tone="stamp">保持登录</Badge>}
               </div>
               <p className="mt-1 text-xs text-ink-soft">{grant ?
-                `${grant.hasActiveTokens ? "最近使用" : "授权于"} ${formatDate(grant.lastUsed)}` : "尚未授予登录授权"}</p>
+                `${grant.hasActiveTokens ? "最近使用" : "授权于"} ${formatDate(grant.lastUsed)}` : "尚未授权"}</p>
             </div>
-            {grant && <Button variant="danger" size="sm" disabled={!!revoking} busy={revoking === clientId} onClick={() => revokeApp(grant)}>撤销</Button>}
+            {grant && <ConfirmAction label="撤销" warning={assigned ? "撤销登录授权不会取消管理员分配。" : "下次登录此应用时需要重新授权。"} confirm="确认撤销" busy={revoking} onConfirm={() => revokeApp(grant)} />}
           </div>
         ))}
       </Dialog>

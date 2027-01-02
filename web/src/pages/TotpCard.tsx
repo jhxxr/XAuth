@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { TotpEntry } from "../api";
 import { Countdown, IssuerIcon } from "../components/Authenticator";
 import { Icon } from "../components/Icon";
-import { Badge } from "../components/ui";
+import { useToast } from "../components/Dialog";
 import { codeDeadline, codeSecondsLeft, formatCode } from "../totp";
 
 export function TotpCard({
@@ -17,6 +17,7 @@ export function TotpCard({
   /** Extra line at the bottom, e.g. who the entry is assigned to. */
   footer?: ReactNode;
 }) {
+  const toast = useToast();
   const period = entry.period || 30;
   const deadline = useMemo(() => entry.validUntil ?? codeDeadline(entry, Date.now()), [entry]);
   const [now, setNow] = useState(Date.now);
@@ -35,24 +36,24 @@ export function TotpCard({
       setTimeout(() => setCopied(false), 1600);
     } catch {
       setCopied(false);
+      toast("无法自动复制，请手动复制验证码");
     }
   };
 
   const low = left <= 5;
-  const meta = [entry.issuer, entry.accountName].filter(Boolean).join(" · ");
+  const meta = [entry.issuer, entry.accountName].filter((value) => value && value !== entry.name);
   return (
-    <article className="panel @container group flex min-w-0 flex-col transition-[border-color,box-shadow] duration-150 hover:border-line-strong">
+    <article className="panel @container flex min-w-0 flex-col">
       <div className="flex items-start gap-2.5 px-4 pt-5">
         <IssuerIcon issuer={entry.issuer || entry.name} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h2 className="truncate text-[0.9375rem] font-semibold">{entry.name}</h2>
-            <Badge tone={entry.shared ? "stamp" : "plain"}>{entry.shared ? "共享" : "私人"}</Badge>
-          </div>
-          <p className="mt-0.5 truncate text-[0.8125rem] text-ink-soft">{meta || (entry.shared ? "共享验证器" : "私人验证器")}</p>
+          <h2 className="text-base font-semibold [overflow-wrap:anywhere]">{entry.name}</h2>
+          {meta.length > 0 && <p className="mt-0.5 flex flex-wrap gap-x-2 text-[0.8125rem] text-ink-soft [overflow-wrap:anywhere]">
+            {meta.map((value, i) => <span key={i}>{value}</span>)}
+          </p>}
         </div>
         {(onEdit || onDelete) && (
-          <div className="-mt-1 -mr-2 flex shrink-0 gap-0.5 opacity-100 transition-opacity pointer-fine:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+          <div className="-mt-1 -mr-2 flex shrink-0 gap-0.5">
             {onEdit && (
               <button type="button" onClick={onEdit} aria-label={`编辑 ${entry.name}`} title="编辑" className="grid size-8 place-items-center rounded-lg text-ink-soft hover:bg-ink/[0.06] hover:text-ink">
                 <Icon name="edit" className="size-4" />
@@ -73,15 +74,15 @@ export function TotpCard({
           onClick={copy}
           disabled={!entry.code || left === 0}
           aria-label={left > 0 ? `复制验证码 ${entry.code ?? ""}` : "验证码已过期，等待刷新"}
-          className="group/code -ml-2 flex min-w-0 items-center gap-1.5 rounded-xl px-2 py-1 text-left transition-colors hover:bg-stamp/[0.07] disabled:cursor-default disabled:hover:bg-transparent"
+          className="-ml-2 flex min-w-0 items-center gap-1.5 rounded-xl px-2 py-1 text-left transition-colors hover:bg-stamp/[0.07] disabled:cursor-default disabled:hover:bg-transparent"
         >
           <span className={`font-mono leading-none font-medium whitespace-nowrap tabular-nums transition-colors ${entry.digits > 6 ? "text-[clamp(1.05rem,6.6cqw,1.5rem)] tracking-[0.025em]" : "text-[clamp(1.25rem,7.9cqw,1.875rem)] tracking-[0.07em]"} ${low ? "text-void" : "text-ink"}`}>
             {entry.code && left > 0 ? formatCode(entry.code) : "··· ···"}
           </span>
           {entry.code && left > 0 && (
-            <span className={`flex items-center gap-1 text-[0.75rem] font-medium transition-opacity ${copied ? "text-seal opacity-100" : "text-ink-soft opacity-0 group-hover/code:opacity-100 group-focus-visible/code:opacity-100"}`}>
+            <span className={`flex items-center gap-1 text-[0.75rem] font-medium transition-opacity ${copied ? "text-seal opacity-100" : "text-ink-soft"}`}>
               <Icon name={copied ? "check" : "copy"} className="size-3.5" />
-              <span aria-live="polite" className="sr-only @[22rem]:not-sr-only">{copied ? "已复制" : "复制"}</span>
+              <span aria-live="polite" className="sr-only @[22rem]:not-sr-only @[22rem]:min-w-10">{copied ? "已复制" : "复制"}</span>
             </span>
           )}
         </button>

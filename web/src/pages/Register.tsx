@@ -104,24 +104,23 @@ export function RegisterPage() {
     <Centered>
       <AuthPanel
         title="创建 XAuth 账户"
-        status={issued && <AuthStatus tone="issued" label="已签发" />}
+        status={issued && <AuthStatus tone="issued" label="账户已创建" />}
       >
         {blocked ? (
           <div className="space-y-4">
             <Notice tone="info">当前不开放注册。请联系管理员为你创建账户。</Notice>
-            <Link href={loginHref} className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
+            <Link href={loginHref} className="auth-link">
               返回登录
             </Link>
           </div>
         ) : needsCode ? (
           <form onSubmit={enterCode} className="space-y-4">
-            <p className="text-sm leading-6 text-ink-soft">这个站点仅限邀请注册。请输入管理员发给你的邀请码。</p>
+            <p className="text-sm leading-6 text-ink-soft">邀请码由管理员提供。</p>
             <Field label="邀请码" name="code" autoComplete="off" autoFocus required placeholder="K7QF-9M2X-PW3D" />
-            <Button type="submit" className="w-full">继续</Button>
+            <Button type="submit" className="w-full">验证邀请码</Button>
             <p className="text-center text-sm text-ink-soft">
-              已有账户？
-              <Link href={loginHref} className="font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
-                登录
+              <Link href={loginHref} className="auth-link">
+                返回登录
               </Link>
             </p>
           </form>
@@ -139,7 +138,7 @@ export function RegisterPage() {
                 不使用邀请码，直接注册
               </Button>
             )}
-            <Link href={loginHref} className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
+            <Link href={loginHref} className="auth-link">
               返回登录
             </Link>
           </div>
@@ -147,15 +146,11 @@ export function RegisterPage() {
           <form onSubmit={submit} className="space-y-4">
             <fieldset disabled={issued} className="min-w-0 space-y-4">
               {error && <Notice>{error}</Notice>}
-              {code && (
-                <p className="rounded-[10px] border border-line bg-surface-subtle/80 px-3.5 py-2.5 text-[0.8125rem] leading-5 text-ink-soft">
-                  邀请码 <span className="font-mono text-ink">{code}</span>
-                  {invite?.email ? ` · 已为你保留 ${invite.email}` : " · 请填写你自己的邮箱"}
-                  {session.inviteVerifyEmail ? " · 注册后需要验证邮箱" : ""}
-                </p>
+              {code && session.inviteVerifyEmail && (
+                <p className="text-sm text-ink-soft">注册后请查收验证邮件。</p>
               )}
               <Field
-                label="邮箱"
+                label={invite?.email ? "邀请指定的邮箱" : "邮箱"}
                 name="email"
                 type="email"
                 autoComplete="username"
@@ -164,7 +159,7 @@ export function RegisterPage() {
                 readOnly={!!invite?.email}
                 defaultValue={invite?.email ?? ""}
               />
-              <Field label="名称" name="name" autoComplete="name" maxLength={64} hint="选填。登录其他应用时显示这个名称。" />
+              <Field label="显示名称（选填）" name="name" autoComplete="name" maxLength={64} />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="密码" name="password" type="password" autoComplete="new-password" minLength={8} required hint="至少 8 个字符。" />
                 <Field label="确认密码" name="confirm" type="password" autoComplete="new-password" minLength={8} required />
@@ -174,9 +169,8 @@ export function RegisterPage() {
               </Button>
             </fieldset>
             <p className="text-center text-sm text-ink-soft">
-              已有账户？
-              <Link href={loginHref} className="font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">
-                登录
+              <Link href={loginHref} className="auth-link">
+                返回登录
               </Link>
             </p>
           </form>

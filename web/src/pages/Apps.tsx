@@ -3,7 +3,7 @@ import { api, errorMessage, type App, type Endpoints } from "../api";
 import { useToast } from "../components/Dialog";
 import { AppShell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Badge, Button, Copyable, IconTile, Notice } from "../components/ui";
+import { activateRow, Badge, Button, Copyable, EmptyState, Notice } from "../components/ui";
 import { appTypes, CreateAppDialog, SecretDialog } from "./AppDialogs";
 import { EditAppDialog } from "./EditApp";
 
@@ -18,27 +18,21 @@ function EndpointsPanel({ e }: { e: Endpoints }) {
     ["End session", e.endSession],
     ["Revocation", e.revocation],
   ];
+  const endpoint = ([name, url]: [string, string]) => (
+    <div key={name} className="space-y-1">
+      <dt className="text-[0.8125rem] text-ink-soft">{name}</dt>
+      <dd><Copyable value={url} label={name} wrap /></dd>
+    </div>
+  );
   return (
     <section className="panel p-5 sm:p-6 lg:sticky lg:top-8" aria-labelledby="endpoints">
-      <div className="flex items-start gap-3.5">
-        <IconTile name="shield" tone="stamp" />
-        <div className="min-w-0">
-          <h2 id="endpoints" className="text-[0.9375rem] leading-6 font-semibold">
-            接入信息
-          </h2>
-          <p className="mt-0.5 text-[0.8125rem] leading-5 text-ink-soft">大多数应用只需要填写 Issuer 或 Discovery 地址。所有应用都必须使用 PKCE（S256）。</p>
-        </div>
-      </div>
-      <dl className="mt-5 space-y-3">
-        {rows.map(([k, v]) => (
-          <div key={k} className="space-y-1">
-            <dt className="eyebrow">{k}</dt>
-            <dd className="min-w-0">
-              <Copyable value={v} label={k} />
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <h2 id="endpoints" className="text-base font-semibold">接入信息</h2>
+      <p className="mt-1 text-[0.8125rem] leading-5 text-ink-soft">使用 Issuer 或 Discovery 地址接入，必须启用 PKCE（S256）。</p>
+      <dl className="mt-4 space-y-3">{rows.slice(0, 2).map(endpoint)}</dl>
+      <details className="mt-4 text-sm">
+        <summary className="font-medium text-stamp">其他 OIDC 地址</summary>
+        <dl className="mt-3 space-y-3">{rows.slice(2).map(endpoint)}</dl>
+      </details>
     </section>
   );
 }
@@ -70,7 +64,6 @@ export function AppsPage() {
   return (
     <AppShell
       title="接入应用"
-      description="接入 XAuth 的 OIDC 客户端。每个应用都有独立的客户端 ID 与回调地址。"
       actions={<Button onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />添加应用</Button>}
     >
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
@@ -78,8 +71,7 @@ export function AppsPage() {
         <div className="space-y-3">
           {!apps && !error && (
             [0, 1, 2].map((i) => (
-              <div key={i} aria-hidden="true" className="panel flex items-start gap-4 p-5">
-                <span className="skeleton size-10 shrink-0 !rounded-xl" />
+              <div key={i} aria-hidden="true" className="panel flex min-h-40 items-start p-5">
                 <div className="flex-1 space-y-2.5">
                   <span className="skeleton block h-4 w-1/3" />
                   <span className="skeleton block h-8 w-full max-w-md rounded-lg" />
@@ -89,35 +81,25 @@ export function AppsPage() {
             ))
           )}
           {apps?.length === 0 && (
-            <div className="panel flex flex-col items-center p-10 text-center">
-              <IconTile name="apps" />
-              <p className="mt-3 font-medium">还没有应用</p>
-              <p className="mt-1 text-sm text-ink-soft">添加一个应用，它就能通过 XAuth 让用户登录。</p>
-            </div>
+            <EmptyState icon="apps" title="暂无接入应用" />
           )}
           {apps?.map((a) => (
-            <article key={a.id} className="panel flex items-start gap-4 p-4 transition-[border-color,box-shadow] hover:border-line-strong sm:p-5">
-              <span aria-hidden="true" className="display grid size-10 shrink-0 place-items-center rounded-xl border border-edge bg-lilac text-sm text-ink">
-                {a.name.slice(0, 1).toUpperCase()}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-semibold break-all">{a.name}</h2>
-                  <Badge>{appTypes[a.type].label}</Badge>
-                  <Badge tone={a.access === "all" ? "plain" : "stamp"}>{a.access === "admins" ? "仅管理员" : a.access === "selected" ? "指定用户" : "所有用户"}</Badge>
-                </div>
-                <div className="mt-2.5 max-w-md">
-                  <Copyable value={a.id} label={`${a.name} 的客户端 ID`} />
-                </div>
-                <p className="mt-2 truncate font-mono text-[0.71875rem] text-ink-soft" title={a.redirectUris.join("\n")}>
-                  <span className="text-ink-faint">↳ </span>
-                  {a.redirectUris[0]}
-                  {a.redirectUris.length > 1 && ` 等 ${a.redirectUris.length} 个回调地址`}
-                </p>
+            <article key={a.id} className="panel action-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 hover:bg-surface-hover sm:p-5"
+              onClick={(event) => activateRow(event, () => setEditing(a))}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="font-semibold break-all">{a.name}</h2>
+                <span className="text-[0.8125rem] text-ink-soft">{appTypes[a.type].label}</span>
+                {a.access === "all" ? <span className="text-[0.8125rem] text-ink-soft">所有用户</span> :
+                  <Badge tone="stamp">{a.access === "admins" ? "仅管理员" : "指定用户"}</Badge>}
               </div>
-              <Button variant="secondary" size="sm" onClick={() => setEditing(a)} aria-label={`编辑 ${a.name}`}>
-                编辑
-              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setEditing(a)} aria-label={`编辑 ${a.name}`}>编辑</Button>
+              <div className="col-span-2 min-w-0" data-row-control>
+                <Copyable value={a.id} label={`${a.name} 的客户端 ID`} wrap />
+              </div>
+              <p className="col-span-2 text-[0.8125rem] break-all text-ink-soft" title={a.redirectUris.join("\n")}>
+                回调地址 <code className="text-xs">{a.redirectUris[0]}</code>
+                {a.redirectUris.length > 1 && ` 等 ${a.redirectUris.length} 个`}
+              </p>
             </article>
           ))}
         </div>

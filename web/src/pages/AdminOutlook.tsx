@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, errorMessage, type OutlookAccount, type OutlookGroup, type User } from "../api";
 import { Dialog, useToast } from "../components/Dialog";
 import { Icon } from "../components/Icon";
+import { queryChoice, updateQuery, useLocation } from "../router";
 import {
+  activateRow,
   Avatar,
   Badge,
   Button,
@@ -14,6 +16,7 @@ import {
   RadioCard,
   SearchField,
   Segmented,
+  TableSkeleton,
   TextArea,
   UserChecklist,
 } from "../components/ui";
@@ -38,9 +41,11 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
   const [groups, setGroups] = useState<OutlookGroup[]>([]);
   const [accounts, setAccounts] = useState<OutlookAccount[] | null>(null);
   const [users, setUsers] = useState<User[]>([]);
-  const [activeGroupId, setActiveGroupId] = useState<number>(0);
-  const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState<"all" | "active" | "disabled" | "assigned" | "unassigned">("all");
+  const { query } = useLocation();
+  const groupId = Number(query.get("group"));
+  const activeGroupId = groups.some((group) => group.id === groupId) ? groupId : 0;
+  const search = query.get("q") ?? "";
+  const filterStatus = queryChoice(query, "status", ["all", "active", "disabled", "assigned", "unassigned"]);
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
 
@@ -100,18 +105,7 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
   const visibleSelected = selected.filter((id) => visibleIdSet.has(id));
   const allChecked = visibleIds.length > 0 && visibleSelected.length === visibleIds.length;
 
-  const changeGroup = (id: number) => {
-    setSelected([]);
-    setActiveGroupId(id);
-  };
-  const changeSearch = (value: string) => {
-    setSelected([]);
-    setSearch(value);
-  };
-  const changeFilterStatus = (value: typeof filterStatus) => {
-    setSelected([]);
-    setFilterStatus(value);
-  };
+  useEffect(() => { setSelected([]); }, [activeGroupId, search, filterStatus]);
 
   const toggleSelectAll = (checked: boolean) => {
     if (!filtered) return;
@@ -167,7 +161,7 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
       await api.deleteOutlookGroup(g.id);
       toast(`已删除分组「${g.name}」`);
       setSelected([]);
-      setActiveGroupId(0);
+      updateQuery({ group: "" }, true);
       void loadData();
     } catch (e) {
       setError(errorMessage(e));
@@ -179,21 +173,20 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
       {error && <Notice>{error}</Notice>}
 
       {/* Group Selector Bar */}
-      <div className="panel flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => changeGroup(0)}
-            className={`inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors ${
+            aria-pressed={activeGroupId === 0}
+            onClick={() => updateQuery({ group: "" })}
+            className={`inline-flex min-h-10 max-w-full items-center gap-2 rounded-[10px] border px-3 text-[0.8125rem] font-medium transition-colors ${
               activeGroupId === 0
-                ? "border-primary bg-primary text-primary-ink shadow-xs"
+                ? "border-stamp bg-stamp/[0.08] text-stamp"
                 : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink"
             }`}
           >
             <span>全部邮箱</span>
-            <span className={`rounded-full px-1.5 py-0.5 text-[0.6875rem] tabular-nums ${activeGroupId === 0 ? "bg-white/20 text-primary-ink" : "bg-ink/[0.06] text-ink-soft"}`}>
-              {accounts?.length ?? 0}
-            </span>
+            {accounts && <span className="tabular-nums">{accounts.length}</span>}
           </button>
           {groups.map((g) => {
             const active = activeGroupId === g.id;
@@ -201,17 +194,18 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
               <button
                 key={g.id}
                 type="button"
-                onClick={() => changeGroup(g.id)}
+                aria-pressed={active}
+                onClick={() => updateQuery({ group: String(g.id) })}
                 title={g.description || g.name}
-                className={`inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors ${
+                className={`inline-flex min-h-10 max-w-full items-center gap-2 rounded-[10px] border px-3 text-[0.8125rem] font-medium transition-colors ${
                   active
-                    ? "border-stamp bg-stamp/[0.08] text-stamp shadow-xs"
+                    ? "border-stamp bg-stamp/[0.08] text-stamp"
                     : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink"
                 }`}
               >
                 <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: g.color || "#666666" }} />
-                <span>{g.name}</span>
-                <span className="rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-[0.6875rem] text-ink-soft tabular-nums">
+                <span className="[overflow-wrap:anywhere]">{g.name}</span>
+                <span className="tabular-nums">
                   {g.accountCount}
                 </span>
               </button>
@@ -241,11 +235,11 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
 
       {/* Filter & Actions Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-1 basis-[35rem] flex-wrap items-center gap-2">
           <SearchField
             value={search}
-            onChange={changeSearch}
-            placeholder="搜索 Outlook 邮箱地址、备注..."
+            onChange={(q) => updateQuery({ q }, true)}
+            placeholder="搜索邮箱、备注或分组"
             label="搜索 Outlook 邮箱"
             className="w-full sm:w-64"
           />
@@ -259,10 +253,10 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
               ["unassigned", "未分配"],
             ]}
             value={filterStatus}
-            onChange={changeFilterStatus}
+            onChange={(value) => updateQuery({ status: value === "all" ? "" : value })}
           />
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -270,11 +264,11 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
             disabled={!accounts || accounts.length === 0}
           >
             <Icon name="download" className="size-3.5" />
-            {activeGroupId > 0 ? "导出当前分组" : "导出全部 TXT"}
+            {activeGroupId > 0 ? "导出当前分组" : "导出全部"}
           </Button>
           <Button size="sm" onClick={() => setImporting(true)}>
             <Icon name="plus" className="size-3.5" />
-            批量导入 Outlook 邮箱
+            批量导入
           </Button>
         </div>
       </div>
@@ -283,7 +277,7 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
       {visibleSelected.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stamp/30 bg-stamp/[0.05] px-4 py-2.5">
           <span className="text-[0.8125rem] font-medium text-ink">
-            当前筛选中已选中 <strong className="font-semibold text-stamp tabular-nums">{visibleSelected.length}</strong> 个 Outlook 邮箱
+            已选 <strong className="font-semibold text-stamp tabular-nums">{visibleSelected.length}</strong> 个 Outlook 邮箱
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" size="sm" onClick={() => setBatchAssigning(true)}>
@@ -307,36 +301,17 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
 
       {/* Accounts Table */}
       {accounts === null ? (
-        <div className="panel divide-y divide-line/70" aria-busy="true">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-4 px-5 py-4">
-              <span className="h-3.5 w-1/4 animate-pulse rounded bg-ink/[0.06]" />
-              <span className="h-3 w-1/6 animate-pulse rounded bg-ink/[0.05]" />
-              <span className="ml-auto h-3 w-16 animate-pulse rounded bg-ink/[0.05]" />
-            </div>
-          ))}
-        </div>
+        !error && <TableSkeleton />
       ) : filtered && filtered.length === 0 ? (
         <EmptyState
           icon="mail"
-          title={accounts.length === 0 ? "还没有导入任何 Outlook 邮箱" : "没有匹配的 Outlook 邮箱"}
-          description={
-            accounts.length === 0
-              ? "支持按 邮箱----密码----client_id----refresh_token 格式批量导入 Outlook 邮箱，并分配给指定用户只读查看邮件与验证码。"
-              : "请尝试调整分组、筛选条件或搜索关键字。"
-          }
-          action={
-            accounts.length === 0 ? (
-              <Button onClick={() => setImporting(true)}>
-                <Icon name="plus" className="size-4" />
-                批量导入 Outlook 邮箱
-              </Button>
-            ) : undefined
-          }
+          title={accounts.length === 0 ? "暂无 Outlook 邮箱" : "没有匹配的邮箱"}
+          description={accounts.length === 0 ? "导入后可分配给用户收信。" : undefined}
+          action={accounts.length > 0 && <Button size="sm" variant="secondary" onClick={() => updateQuery({ group: "", status: "", q: "" })}>清空筛选</Button>}
         />
       ) : (
         <div className="panel overflow-x-auto">
-          <table className="data-table min-w-[780px]">
+          <table className="data-table mail-table" aria-label="Outlook 邮箱">
             <thead>
               <tr>
                 <th className="w-10">
@@ -347,6 +322,7 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
                     checked={allChecked}
                     onChange={(event) => toggleSelectAll(event.target.checked)}
                   />
+                  <span className="min-[960px]:hidden">全选当前列表</span>
                 </th>
                 <th>Outlook 邮箱</th>
                 <th>分组</th>
@@ -361,7 +337,7 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
                 const isSelected = selected.includes(acc.id);
                 const assignedUsers = (acc.userIds || []).map((id) => userMap.get(id)).filter((u): u is User => !!u);
                 return (
-                  <tr key={acc.id} className={isSelected ? "bg-stamp/[0.04]" : undefined}>
+                  <tr key={acc.id} className={`action-row ${isSelected ? "bg-stamp/[0.04]" : ""}`} onClick={(e) => activateRow(e, () => onOpenInbox(acc.email))}>
                     <td>
                       <input
                         type="checkbox"
@@ -371,29 +347,27 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
                         onChange={() => toggleSelectOne(acc.id)}
                       />
                     </td>
-                    <td>
+                    <td className="row-title">
                       <div className="min-w-0">
                         <button
                           type="button"
                           onClick={() => onOpenInbox(acc.email)}
-                          className="font-mono text-[0.8125rem] font-semibold text-ink hover:text-stamp hover:underline"
+                          className="text-left text-sm font-medium text-stamp underline underline-offset-2 [overflow-wrap:anywhere]"
                         >
                           {acc.email}
                         </button>
-                        {acc.remark && <p className="mt-0.5 truncate text-xs text-ink-soft max-w-xs">{acc.remark}</p>}
+                        {acc.remark && <p className="mt-0.5 text-xs text-ink-soft [overflow-wrap:anywhere]">{acc.remark}</p>}
                       </div>
                     </td>
                     <td>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-soft">
+                      <span className="inline-flex items-center gap-1.5 text-[0.8125rem] text-ink-soft [overflow-wrap:anywhere]">
                         <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: acc.groupColor || "#666666" }} />
                         {acc.groupName || "默认分组"}
                       </span>
                     </td>
                     <td>
                       {acc.status === "active" ? (
-                        <Badge tone="seal" dot>
-                          正常
-                        </Badge>
+                        <span className="text-[0.8125rem] text-ink-soft">正常</span>
                       ) : (
                         <Badge tone="void" dot>
                           已停用
@@ -423,21 +397,22 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
                         <button
                           type="button"
                           onClick={() => setEditingAccount(acc)}
-                          className="text-xs text-ink-faint hover:text-stamp hover:underline"
+                          className="text-[0.8125rem] text-stamp underline underline-offset-2"
+                          aria-label={`分配 ${acc.email}`}
                         >
-                          未分配 · 点击分配
+                          未分配
                         </button>
                       )}
                     </td>
-                    <td className="whitespace-nowrap text-xs text-ink-soft tabular-nums">{formatDate(acc.createdAt)}</td>
-                    <td>
-                      <div className="flex items-center justify-end gap-1">
+                    <td data-label="添加时间" className="whitespace-nowrap text-[0.8125rem] text-ink-soft">{formatDate(acc.createdAt)}</td>
+                    <td className="row-actions">
+                      <div className="flex flex-wrap items-center justify-end gap-1">
                         <Button variant="ghost" size="sm" onClick={() => onOpenInbox(acc.email)}>
                           <Icon name="inbox" className="size-3.5" />
                           收件箱
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => setEditingAccount(acc)}>
-                          分配 / 编辑
+                          管理与分配
                         </Button>
                         <button
                           type="button"
@@ -464,7 +439,6 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
         onClose={() => setImporting(false)}
         wide
         title="批量导入 Outlook 邮箱"
-        description="按 邮箱----密码----client_id----refresh_token 格式每行粘贴一个账号，可同时选择分组并分配给指定用户。"
       >
         {importing && (
           <ImportOutlookForm
@@ -486,8 +460,8 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
         open={editingAccount !== null}
         onClose={() => setEditingAccount(null)}
         wide
-        title={editingAccount ? `配置与分配 · ${editingAccount.email}` : "编辑邮箱"}
-        description="管理员可修改分组、备注、OAuth2 凭据及允许访问该邮箱的用户。用户无法看到密码或令牌。"
+        title="管理与分配"
+        description={editingAccount?.email}
       >
         {editingAccount && (
           <EditOutlookAccountForm
@@ -512,7 +486,6 @@ export function OutlookTab({ onOpenInbox }: { onOpenInbox: (addr: string) => voi
           setEditingGroup(null);
         }}
         title={editingGroup ? "编辑分组" : "新建分组"}
-        description="使用分组整理不同用途或批次的 Outlook 邮箱账号。"
       >
         {(creatingGroup || editingGroup) && (
           <GroupForm
@@ -645,12 +618,12 @@ function ImportOutlookForm({
       {error && <Notice>{error}</Notice>}
 
       <TextArea
-        label="格式化账号列表（每行一个）"
+        label="邮箱账号（每行一个）"
         rows={6}
         required
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={"example1@outlook.com----密码----dbc8e03a-b00c-46bd-ae65-b683e7707cb0----M.C559_BAY.0.U.-...\nexample2@hotmail.com----密码----dbc8e03a-b00c-46bd-ae65-b683e7707cb0----M.C559_BAY.0.U.-..."}
+        placeholder="邮箱----密码----client_id----refresh_token"
         hint={
           previewStats.total > 0 ? (
             <span>
@@ -660,15 +633,15 @@ function ImportOutlookForm({
               )}
             </span>
           ) : (
-            "标准格式：邮箱----密码----client_id----refresh_token（若无密码可留空：邮箱--------client_id----refresh_token）"
+            "没有密码时保留分隔符，格式为 邮箱--------client_id----refresh_token"
           )
         }
       />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-[0.8125rem] font-medium text-ink">所属分组</label>
-          <select
+          <label htmlFor="import-group" className="mb-1.5 block text-[0.8125rem] font-medium text-ink">所属分组</label>
+          <select id="import-group"
             value={groupId}
             onChange={(e) => setGroupId(Number(e.target.value))}
             className="field"
@@ -734,6 +707,7 @@ function EditOutlookAccountForm({
   const [remark, setRemark] = useState(account.remark || "");
   const [status, setStatus] = useState<"active" | "disabled">(account.status);
   const [userIds, setUserIds] = useState<string[]>(account.userIds || []);
+  const [loaded, setLoaded] = useState(false);
   const [showCreds, setShowCreds] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -745,12 +719,14 @@ function EditOutlookAccountForm({
         setPassword(r.account.password || "");
         setClientId(r.account.clientId || "");
         setRefreshToken(r.account.refreshToken || "");
+        setLoaded(true);
       })
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err)));
   }, [account.id]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy || !loaded) return;
     setBusy(true);
     setError("");
     try {
@@ -777,14 +753,14 @@ function EditOutlookAccountForm({
       {error && <Notice>{error}</Notice>}
 
       <div>
-        <GroupLabel as="p">分配给哪些 XAuth 用户（普通用户只读，不能自行添加或删除）</GroupLabel>
+        <GroupLabel as="p">分配给用户（仅允许收信）</GroupLabel>
         <UserChecklist users={users} selected={userIds} onChange={setUserIds} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-[0.8125rem] font-medium text-ink">所属分组</label>
-          <select value={groupId} onChange={(e) => setGroupId(Number(e.target.value))} className="field">
+          <label htmlFor="edit-group" className="mb-1.5 block text-[0.8125rem] font-medium text-ink">所属分组</label>
+          <select id="edit-group" value={groupId} onChange={(e) => setGroupId(Number(e.target.value))} className="field">
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
@@ -793,8 +769,8 @@ function EditOutlookAccountForm({
           </select>
         </div>
         <div>
-          <label className="mb-1.5 block text-[0.8125rem] font-medium text-ink">状态</label>
-          <select value={status} onChange={(e) => setStatus(e.target.value as "active" | "disabled")} className="field">
+          <label htmlFor="outlook-status" className="mb-1.5 block text-[0.8125rem] font-medium text-ink">状态</label>
+          <select id="outlook-status" value={status} onChange={(e) => setStatus(e.target.value as "active" | "disabled")} className="field">
             <option value="active">正常启用</option>
             <option value="disabled">停用（禁止已分配用户访问）</option>
           </select>
@@ -811,20 +787,22 @@ function EditOutlookAccountForm({
 
       <div className="rounded-xl border border-line bg-desk/30 p-3.5">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-ink-soft">OAuth2 凭据与邮箱密码（AES-256-GCM 加密存储）</span>
+          <span className="text-xs text-ink-soft">{loaded ? "邮箱凭据仅管理员可见" : error ? "凭据加载失败" : "正在加载凭据…"}</span>
           <button
             type="button"
+            disabled={!loaded}
+            aria-expanded={showCreds}
             onClick={() => setShowCreds((v) => !v)}
             className="text-xs font-medium text-stamp hover:underline"
           >
-            {showCreds ? "收起凭据" : "展开查看 / 修改凭据"}
+            {showCreds ? "收起凭据" : "编辑凭据"}
           </button>
         </div>
         {showCreds && (
           <div className="mt-3.5 space-y-3 border-t border-line pt-3.5">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="邮箱地址" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              <Field label="邮箱密码（选填）" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Field label="邮箱密码（选填）" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
             <Field label="OAuth2 Client ID" value={clientId} onChange={(e) => setClientId(e.target.value)} required />
             <TextArea
@@ -842,7 +820,7 @@ function EditOutlookAccountForm({
         <Button variant="secondary" onClick={onCancel}>
           取消
         </Button>
-        <Button type="submit" busy={busy}>
+        <Button type="submit" busy={busy} disabled={!loaded}>
           保存更改
         </Button>
       </div>
@@ -896,6 +874,7 @@ function GroupForm({
             <button
               key={c}
               type="button"
+              aria-pressed={color === c}
               onClick={() => setColor(c)}
               aria-label={`颜色 ${c}`}
               className={`size-7 rounded-full border-2 transition-transform ${color === c ? "scale-110 border-ink shadow-sm" : "border-transparent"}`}
@@ -1014,8 +993,8 @@ function BatchMoveGroupForm({
     <form onSubmit={submit} className="space-y-4">
       {error && <Notice>{error}</Notice>}
       <div>
-        <label className="mb-1.5 block text-[0.8125rem] font-medium text-ink">目标分组</label>
-        <select value={groupId} onChange={(e) => setGroupId(Number(e.target.value))} className="field">
+        <label htmlFor="move-group" className="mb-1.5 block text-[0.8125rem] font-medium text-ink">目标分组</label>
+        <select id="move-group" value={groupId} onChange={(e) => setGroupId(Number(e.target.value))} className="field">
           {groups.map((g) => (
             <option key={g.id} value={g.id}>
               {g.name}

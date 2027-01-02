@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { api, errorMessage, type TotpEntry, type TotpWrite, type User } from "../api";
+import { errorMessage, type TotpEntry, type TotpWrite, type User } from "../api";
 import { QrImport } from "../components/QrImport";
 import { Button, Field, GroupLabel, Notice, TextArea, UserChecklist } from "../components/ui";
 import { parseOtpauth } from "../totp";
@@ -98,8 +98,8 @@ export function TotpForm({
         required={!entry}
         spellCheck={false}
         onChange={(e) => applyDecoded(e.currentTarget.value)}
-        placeholder="Base32 密钥，或 otpauth://totp/..."
-        hint={entry ? "留空则保持原来的密钥。粘贴 otpauth 链接会同时更新参数。" : "支持 Base32 密钥和 otpauth://totp 链接。密钥只保存在服务器上。"}
+        placeholder="Base32 密钥或 otpauth://totp/…"
+        hint={entry ? "留空保留原密钥。粘贴验证器链接会同步更新参数。" : undefined}
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="名称" name="name" defaultValue={entry?.name ?? ""} maxLength={128} placeholder="留空则按发行方生成" />
@@ -107,8 +107,8 @@ export function TotpForm({
         <Field label="账号" name="accountName" defaultValue={entry?.accountName ?? ""} maxLength={128} />
         <Field label="备注" name="note" defaultValue={entry?.note ?? ""} maxLength={128} />
       </div>
-      <fieldset className="rounded-xl border border-line bg-surface-subtle/60 p-4">
-        <legend className="eyebrow -ml-1 px-1">参数</legend>
+      <fieldset>
+        <GroupLabel>验证码设置</GroupLabel>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="位数" name="digits" type="number" required min={6} max={8} defaultValue={entry?.digits ?? 6} />
           <Field label="周期（秒）" name="period" type="number" required min={1} max={86400} step={1} defaultValue={entry?.period ?? 30} />
@@ -128,15 +128,10 @@ export function TotpForm({
           <UserChecklist users={users} selected={userIds} onChange={setUserIds} />
         </fieldset>
       )}
-      <div className="-mx-6 -mb-5 flex justify-end gap-2 border-t border-line bg-surface-subtle/75 px-6 py-3.5">
+      <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="ghost" onClick={onCancel}>取消</Button>
-        <Button type="submit" busy={busy}>{entry ? "保存" : "添加"}</Button>
+        <Button type="submit" busy={busy}>{entry ? "保存更改" : "添加验证器"}</Button>
       </div>
     </form>
   );
-}
-
-export async function loadUsers() {
-  const r = await api.users();
-  return r.users.filter((u) => !u.disabled);
 }

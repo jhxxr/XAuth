@@ -74,10 +74,8 @@ export function AdminOverviewPage() {
   const services = [
     { href: "/admin/invites", icon: "mail", label: "注册策略", value: regModeLabel[regMode],
       detail: stats ? `${stats.pendingInviteCount} 个待用邀请` : pendingStatus },
-    { href: "/admin/settings", icon: "link", label: "邮件服务", value: !overview ? pendingStatus :
-      overview.smtpEnabled && overview.xmailEnabled ? "已配置" :
-      overview.smtpEnabled || overview.xmailEnabled ? "部分配置" : "未配置",
-      detail: overview && `SMTP ${overview.smtpEnabled ? "已启用" : "未启用"} · xmail ${overview.xmailEnabled ? "已配置" : "未配置"}` },
+    { href: "/admin/settings", icon: "link", label: "邮件服务", value: !overview ? pendingStatus : "",
+      detail: overview && <span className="flex flex-wrap gap-x-3"><span>SMTP {overview.smtpEnabled ? "已启用" : "未启用"}</span><span>xmail {overview.xmailEnabled ? "已配置" : "未配置"}</span></span> },
     { href: "/admin/keys", icon: "key", label: "签名密钥", value: "RS256",
       detail: stats ? `${stats.activeSigningKeys} 把可用密钥` : pendingStatus },
   ] as const;
@@ -116,8 +114,8 @@ export function AdminOverviewPage() {
                     <Icon name={eventIcon(e.type)} className="size-[1.125rem]" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <strong className="block break-all">{eventTypeLabels[e.type] ?? e.type}{e.subjectName && ` · ${e.subjectName}`}</strong>
-                    <span className="block break-all text-xs text-ink-soft">{e.actorEmail || "系统"} {e.ip && ` · ${e.ip}`}</span>
+                    <strong className="block break-all">{eventTypeLabels[e.type] ?? e.type}{e.subjectName && <span className="ml-2 font-normal">{e.subjectName}</span>}</strong>
+                    <span className="block break-all text-xs text-ink-soft">{e.actorEmail || "系统"}{e.ip && <span className="ml-2">{e.ip}</span>}</span>
                   </div>
                   <time dateTime={e.at} className="shrink-0 text-xs text-ink-soft">{shortTime.format(new Date(e.at))}</time>
                 </div>
@@ -140,16 +138,16 @@ export function AdminOverviewPage() {
             </section>
             <section className="panel dashboard-panel">
               <PanelTitle title="OIDC 配置" href="/admin/apps" action="管理应用" />
-              <p className="eyebrow mb-1 mt-2">Issuer</p>
+              <p className="field-label mb-1 mt-2">Issuer</p>
               <Copyable value={issuer} label="Issuer" />
-              <p className="eyebrow mt-3 mb-1">Discovery</p>
-              <Copyable value={`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`} label="Discovery" />
+              <p className="field-label mt-3 mb-1">Discovery</p>
+              <Copyable value={`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`} label="Discovery" wrap />
               {!!stats?.apps.length && (
                 <details className="mt-3 text-sm">
                   <summary>接入应用预览</summary>
                   {stats.apps.map((app) => (
                     <div key={app.id} className="mt-3">
-                      <p className="mb-1 break-all">{app.name} · {app.type.toUpperCase()}</p>
+                      <p className="mb-1 break-all">{app.name}<span className="ml-2 text-ink-soft">{app.type}</span></p>
                       <Copyable label="客户端 ID" value={app.id} />
                     </div>
                   ))}

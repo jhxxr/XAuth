@@ -23,6 +23,7 @@ export function AdminInvitesPage() {
   const [error, setError] = useState("");
   const [customizing, setCustomizing] = useState(false);
   const [customError, setCustomError] = useState("");
+  const [revoking, setRevoking] = useState("");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
   const [defaults, setDefaults] = useState({ expiresInDays: 7, maxExpiresInDays: 90 });
@@ -63,6 +64,7 @@ export function AdminInvitesPage() {
 
   const revoke = async (inv: Invite) => {
     if (!window.confirm("撤销后这个邀请码将无法再使用。")) return;
+    setRevoking(inv.id);
     try {
       await api.revokeInvite(inv.id);
       setError("");
@@ -70,17 +72,18 @@ export function AdminInvitesPage() {
       await loadInvites();
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setRevoking("");
     }
   };
 
   return (
     <AppShell
       title="注册与邀请"
-      description="直接生成一次性邀请码，发给对方，由对方填写自己的邮箱注册。"
       actions={
         <>
           <Button onClick={() => void createInvite()} busy={creating && !customizing} disabled={creating}>
-            <Icon name="plus" className="size-4" />直接生成邀请码
+            <Icon name="plus" className="size-4" />生成邀请码
           </Button>
           <Button
             variant="secondary"
@@ -98,61 +101,37 @@ export function AdminInvitesPage() {
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {invites && (
-            <>
-              <Badge tone="seal" dot>待使用 {invites.filter((i) => i.status === "pending").length}</Badge>
-              <Badge>已使用 {invites.filter((i) => i.status === "used").length}</Badge>
-              <Badge>共 {invites.length} 条</Badge>
-            </>
-          )}
-        </div>
-        <Link
-          href="/admin/settings"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[0.8125rem] font-semibold text-ink shadow-xs transition-colors hover:bg-surface-hover"
-        >
-          <Icon name="settings" className="size-3.5 text-ink-soft" />
-          注册策略设置
-        </Link>
+        <p className="text-sm text-ink-soft">
+          邀请码仅显示一次，每个码限用一次。{invites && invites.length >= 200 && "仅显示最近 200 条。"}
+        </p>
+        <Link href="/admin/settings" className="auth-link">注册设置</Link>
       </div>
-      <div className="space-y-6">
-        {!invites && !error ? (
-          <TableSkeleton rows={5} />
-        ) : (
-        <section className="panel overflow-hidden">
-          <header className="flex items-start gap-3.5 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
-            <div className="min-w-0 flex-1">
-              <h2 className="text-[0.9375rem] leading-6 font-semibold">邀请码</h2>
-              <p className="mt-0.5 text-[0.8125rem] leading-5 text-ink-soft">
-                每个邀请码只能使用一次，创建后只显示一次，请及时复制或发送给对方。这里只显示最近 200 条。
-              </p>
-            </div>
-          </header>
-          <div className="overflow-x-auto border-t border-line">
-            <table className="data-table min-w-[720px]">
+      {!invites && !error && <TableSkeleton rows={5} />}
+      {invites && (
+        <div className="panel overflow-x-auto">
+          {invites.length === 0 ? <p className="p-6 text-sm text-ink-soft">暂无邀请记录。</p> : (
+            <table className="data-table" aria-label="邀请记录">
               <thead>
                 <tr>
-                  {["状态", "限定邮箱", "留言", "创建", "过期", "使用者", ""].map((h, i) => (
-                    <th key={i} scope="col">{h}</th>
+                  {["状态", "限定邮箱", "留言", "创建", "过期", "使用者", "操作"].map((h) => (
+                    <th key={h} scope="col" className={h === "操作" ? "text-right" : undefined}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {invites?.map((inv) => {
+                {invites.map((inv) => {
                   const badge = statusBadge[inv.status];
                   return (
                     <tr key={inv.id}>
-                      <td><Badge tone={badge.tone} dot={inv.status === "pending"}>{badge.label}</Badge></td>
-                      <td className="whitespace-nowrap">{inv.email || <span className="text-ink-faint">不限邮箱</span>}</td>
-                      <td className="max-w-[16rem] truncate text-ink-soft" title={inv.note}>{inv.note || "—"}</td>
-                      <td className="whitespace-nowrap text-ink-soft">{formatDate(inv.createdAt)}</td>
-                      <td className="whitespace-nowrap text-ink-soft">{formatDate(inv.expiresAt)}</td>
-                      <td className="whitespace-nowrap text-ink-soft">
-                        {inv.status === "used" ? inv.usedByEmail || "已使用" : "—"}
-                      </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td><Badge tone={badge.tone}>{badge.label}</Badge></td>
+                      <td className="[overflow-wrap:anywhere]">{inv.email || "不限邮箱"}</td>
+                      <td data-label="留言" className={inv.note ? "text-ink-soft [overflow-wrap:anywhere]" : "optional-empty"}>{inv.note || "—"}</td>
+                      <td data-label="创建" className="whitespace-nowrap text-ink-soft">{formatDate(inv.createdAt)}</td>
+                      <td data-label="过期" className="whitespace-nowrap text-ink-soft">{formatDate(inv.expiresAt)}</td>
+                      <td data-label="使用者" className={inv.usedByEmail ? "[overflow-wrap:anywhere]" : "optional-empty"}>{inv.usedByEmail || "—"}</td>
+                      <td className="row-actions text-right">
                         {inv.status === "pending" && (
-                          <Button variant="ghost" size="sm" onClick={() => revoke(inv)}>撤销</Button>
+                          <Button variant="danger" size="sm" busy={revoking === inv.id} disabled={!!revoking} onClick={() => revoke(inv)}>撤销</Button>
                         )}
                       </td>
                     </tr>
@@ -160,20 +139,15 @@ export function AdminInvitesPage() {
                 })}
               </tbody>
             </table>
-            {invites && invites.length === 0 && (
-              <p className="p-8 text-center text-sm text-ink-soft">还没有邀请码。点击“直接生成邀请码”即可创建。</p>
-            )}
-          </div>
-        </section>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       <Dialog
         open={customizing}
         onClose={() => setCustomizing(false)}
         dismissible={!creating}
         title="自定义邀请"
-        description="可以调整有效期、添加留言，或限定注册邮箱。"
         footer={
           <>
             <Button variant="ghost" disabled={creating} onClick={() => setCustomizing(false)}>取消</Button>

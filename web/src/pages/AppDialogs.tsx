@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, errorMessage, type App, type AppType, type User } from "../api";
-import { Dialog } from "../components/Dialog";
+import { Dialog, FormActions } from "../components/Dialog";
 import type { IconName } from "../components/Icon";
 import { Button, Check, Copyable, Field, GroupLabel, Notice, RadioCard, TextArea, UserChecklist } from "../components/ui";
 
@@ -39,7 +39,7 @@ const accessIcons: Record<FormValues["access"], IconName> = { all: "users", admi
 function FormBlock({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-4 border-t border-line pt-5 first:border-0 first:pt-0">
-      <h3 className="eyebrow">{title}</h3>
+      <h3 className="text-sm font-semibold">{title}</h3>
       {children}
     </section>
   );
@@ -49,7 +49,7 @@ function AppFields({ v, set, typeLocked }: { v: FormValues; set: (p: Partial<For
   return (
     <div className="space-y-6">
       <FormBlock title="基本信息">
-        <Field label="名称" value={v.name} onChange={(e) => set({ name: e.target.value })} maxLength={64} required autoComplete="off" hint="用户登录时会在页面上看到这个名称。" />
+        <Field label="名称" value={v.name} onChange={(e) => set({ name: e.target.value })} maxLength={64} required autoComplete="off" />
         <fieldset>
           <GroupLabel>类型{typeLocked && <span className="font-normal text-ink-soft">（创建后不能更改）</span>}</GroupLabel>
           <div className="grid gap-2 sm:grid-cols-3">
@@ -59,14 +59,12 @@ function AppFields({ v, set, typeLocked }: { v: FormValues; set: (p: Partial<For
           </div>
         </fieldset>
       </FormBlock>
-      <FormBlock title="回调">
+      <FormBlock title="回调设置">
         <TextArea label="回调地址" value={v.redirects} onChange={(e) => set({ redirects: e.target.value })} required spellCheck={false} hint={`每行一个。${appTypes[v.type].hint}`} />
         <TextArea label="退出后跳转地址" value={v.logouts} onChange={(e) => set({ logouts: e.target.value })} spellCheck={false} hint="选填，每行一个。应用调用退出接口后，XAuth 只会跳回这些地址。" />
       </FormBlock>
       <FormBlock title="访问控制">
-        <div className="rounded-xl border border-line bg-surface/75 p-3.5">
-          <Check label="允许刷新令牌" description="应用请求 offline_access 时签发刷新令牌，用户无需反复登录。" checked={v.allowRefresh} onChange={(allowRefresh) => set({ allowRefresh })} />
-        </div>
+        <Check label="允许刷新令牌" description="应用请求 offline_access 时签发刷新令牌，用户无需反复登录。" checked={v.allowRefresh} onChange={(allowRefresh) => set({ allowRefresh })} />
         <fieldset>
           <GroupLabel>谁能登录</GroupLabel>
           <div className="grid gap-2 sm:grid-cols-3">
@@ -82,8 +80,11 @@ function AppFields({ v, set, typeLocked }: { v: FormValues; set: (p: Partial<For
 }
 
 function UserPicker({ selected, onChange }: { selected: string[]; onChange: (ids: string[]) => void }) {
-  const [users, setUsers] = useState<User[]>([]);
-  useEffect(() => { void api.users().then((r) => setUsers(r.users)); }, []);
+  const [users, setUsers] = useState<User[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { void api.users().then((r) => setUsers(r.users)).catch((e) => setError(errorMessage(e))); }, []);
+  if (error) return <Notice>{error}</Notice>;
+  if (!users) return <p role="status">正在加载用户…</p>;
   return <UserChecklist users={users} selected={selected} onChange={onChange} />;
 }
 
@@ -95,37 +96,29 @@ function useAppForm(initial: FormValues) {
 const toPayload = (v: FormValues) => ({ name: v.name, redirectUris: lines(v.redirects), postLogoutRedirectUris: lines(v.logouts), allowRefresh: v.allowRefresh, access: v.access, allowedUserIds: v.allowedUserIds });
 
 export function CreateAppDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (a: App, secret?: string) => void }) {
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onClose={onClose} wide title="添加应用" description="注册一个 OIDC 客户端，让它通过 XAuth 登录用户。" footer={<Footer form="create-app" label="添加应用" onClose={onClose} />}>
-      <CreateForm onCreated={onCreated} />
+    <Dialog open={open} onClose={onClose} wide title="添加应用" dismissible={!busy}
+      footer={<FormActions form="create-app" label="添加应用" busy={busy} onClose={onClose} />}>
+      <CreateForm onCreated={onCreated} setBusy={setBusy} />
     </Dialog>
   );
 }
 
-function Footer({ form, label, onClose }: { form: string; label: string; onClose: () => void }) {
-  return (
-    <>
-      <Button variant="ghost" onClick={onClose}>
-        取消
-      </Button>
-      <Button type="submit" form={form}>
-        {label}
-      </Button>
-    </>
-  );
-}
-
-function CreateForm({ onCreated }: { onCreated: (a: App, secret?: string) => void }) {
+function CreateForm({ onCreated, setBusy }: { onCreated: (a: App, secret?: string) => void; setBusy: (busy: boolean) => void }) {
   const { v, set } = useAppForm({ name: "", type: "web", redirects: "", logouts: "", allowRefresh: true, access: "all", allowedUserIds: [] });
   const [error, setError] = useState("");
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    setBusy(true);
     try {
       const r = await api.createApp({ ...toPayload(v), type: v.type });
       onCreated(r.app, r.secret);
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -149,11 +142,11 @@ export function SecretDialog({ app, secret, onClose }: { app: App | null; secret
         <Notice tone="info">密钥只显示这一次。关闭后无法再查看，只能重新生成。</Notice>
         <div className="space-y-4 rounded-xl border border-line bg-surface p-4 shadow-xs">
           <div>
-            <p className="eyebrow mb-1.5">客户端 ID</p>
+            <p className="field-label mb-1.5">客户端 ID</p>
             <Copyable value={app?.id ?? ""} label="客户端 ID" wrap />
           </div>
           <div>
-            <p className="eyebrow mb-1.5">客户端密钥</p>
+            <p className="field-label mb-1.5">客户端密钥</p>
             <Copyable value={secret} label="客户端密钥" wrap />
           </div>
         </div>
@@ -162,4 +155,4 @@ export function SecretDialog({ app, secret, onClose }: { app: App | null; secret
   );
 }
 
-export { AppFields, toPayload, useAppForm, Footer };
+export { AppFields, toPayload, useAppForm };

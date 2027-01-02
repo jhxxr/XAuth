@@ -11,12 +11,13 @@ import { useTotpEntries } from "../useTotpEntries";
 export function AdminTotpPage() {
   const toast = useToast();
   const { rows, error, clockWarning, setError, load } = useTotpEntries(api.adminTotp);
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<User[] | null>(null);
+  const [usersError, setUsersError] = useState("");
   const [editing, setEditing] = useState<TotpEntry | null>(null);
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    api.users().then((r) => setUsers(r.users.filter((u) => !u.disabled))).catch(() => setUsers([]));
+    api.users().then((r) => setUsers(r.users.filter((u) => !u.disabled))).catch((e) => setUsersError(errorMessage(e)));
   }, []);
   const save = async (draft: TotpDraft) => {
     const body = { ...draft, userIds: draft.userIds ?? [] };
@@ -35,29 +36,33 @@ export function AdminTotpPage() {
   return (
     <AppShell
       title="共享验证器"
-      description="密钥加密保存在服务器上，分配给哪些用户，哪些用户就能看到当前验证码。用户自己添加的验证器不会出现在这里。"
-      actions={<Button onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />添加验证器</Button>}
+      actions={<Button disabled={!users} onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />添加验证器</Button>}
     >
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
+      {usersError && <div className="mb-4"><Notice>无法加载可分配用户。{usersError}</Notice></div>}
       {clockWarning && <div className="mb-4"><Notice tone="info">{clockWarning}</Notice></div>}
-      {rows?.length === 0 && (
+      {!rows && !error && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="正在加载验证器">
+          <div className="skeleton h-32" />
+        </div>
+      )}
+      {rows?.length === 0 && !error && (
         <EmptyState
           icon="timer"
           title="还没有共享验证器"
-          description="添加一个 TOTP 密钥，再把它分配给需要的成员，他们就能在自己的账户里看到验证码。"
-          action={<Button variant="secondary" onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />添加验证器</Button>}
+          description="分配后，指定用户即可查看验证码。"
         />
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {rows?.map((entry) => {
-          const assigned = users.filter((u) => entry.userIds?.includes(u.id));
+          const assigned = users?.filter((u) => entry.userIds?.includes(u.id)) ?? [];
           return (
             <TotpCard
               key={entry.id}
               entry={entry}
-              onEdit={() => setEditing(entry)}
+              onEdit={users ? () => setEditing(entry) : undefined}
               onDelete={() => remove(entry)}
-              footer={
+              footer={users && (
                 <div className="flex items-center gap-2">
                   {assigned.length > 0 && (
                     <span className="flex -space-x-1.5">
@@ -69,16 +74,16 @@ export function AdminTotpPage() {
                     </span>
                   )}
                   <span className="min-w-0 truncate">
-                    {assigned.length ? `分配给 ${assigned.map((u) => u.name || u.email).join("、")}` : "还没有分配给任何人"}
+                    {assigned.length ? `分配给 ${assigned.map((u) => u.name || u.email).join("、")}` : "未分配"}
                   </span>
                 </div>
-              }
+              )}
             />
           );
         })}
       </div>
-      <Dialog open={creating || editing !== null} onClose={() => { setCreating(false); setEditing(null); }} wide title={editing ? "编辑验证器" : "添加验证器"} description="共享验证器的密钥只保存在服务器上。">
-        {(creating || editing) && <TotpForm entry={editing ?? undefined} users={users} onSubmit={save} onCancel={() => { setCreating(false); setEditing(null); }} />}
+      <Dialog open={creating || editing !== null} onClose={() => { setCreating(false); setEditing(null); }} wide title={editing ? "编辑验证器" : "添加验证器"}>
+        {users && (creating || editing) && <TotpForm entry={editing ?? undefined} users={users} onSubmit={save} onCancel={() => { setCreating(false); setEditing(null); }} />}
       </Dialog>
     </AppShell>
   );

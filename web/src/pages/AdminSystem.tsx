@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, errorMessage, type RegistrationMode, type RegistrationSettings, type SMTPSettings, type SystemSettings, type XMailSettings } from "../api";
 import { useToast } from "../components/Dialog";
 import { AppShell } from "../components/Shell";
-import { Badge, Button, Check, Field, GroupLabel, Notice, Section, Segmented } from "../components/ui";
+import { Badge, Button, Check, Field, Notice, Section, Segmented } from "../components/ui";
+import { useLocation } from "../router";
 import { useSession } from "../session";
 
 const modes: [RegistrationMode, string][] = [
@@ -33,6 +34,16 @@ export function AdminSystemPage() {
       .catch((e) => setError(errorMessage(e)));
   }, []);
 
+  const section = useLocation().query.get("section");
+  const ready = !!xmail;
+  useEffect(() => {
+    if (ready && section === "xmail") {
+      const target = document.getElementById("xmail");
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "start" });
+    }
+  }, [ready, section]);
+
   const saveRegistration = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!registration) return;
@@ -58,22 +69,20 @@ export function AdminSystemPage() {
   return (
     <AppShell
       title="系统设置"
-      description="注册方式、发信服务器和 xmail。这里保存的配置立即生效，并盖过环境变量，直到改回为止。"
+      description="保存后立即生效。发信和收信设置优先于环境变量。"
       width="narrow"
     >
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
       <div className="space-y-6">
         <Section
-          title="注册"
-          description="决定谁能创建账户，以及邀请注册时是否必须验证邮箱。"
+          title="注册方式"
           icon="settings"
           onSubmit={saveRegistration}
-          footer={<Button type="submit" busy={savingReg}>保存注册设置</Button>}
+          footer={<Button type="submit" busy={savingReg} disabled={!registration}>保存注册设置</Button>}
         >
           {registration ? (
             <div className="space-y-5">
               <div>
-                <GroupLabel as="p">新账户来源</GroupLabel>
                 <Segmented
                   label="注册模式"
                   options={modes}
@@ -82,19 +91,19 @@ export function AdminSystemPage() {
                 />
                 <p className="mt-2 text-[0.8125rem] leading-5 text-ink-soft">
                   {registration.mode === "closed"
-                    ? "任何人都不能自行注册，只有管理员能在用户页创建账户。这段时间邀请码不能兑换；改回邀请模式后，未过期的邀请码仍然有效。"
+                    ? "仅管理员可创建账户。恢复邀请注册后，未过期的邀请码仍可使用。"
                     : registration.mode === "invite"
-                      ? "只有持有邀请码的人可以注册。邀请码在「注册与邀请」页生成。"
-                      : "任何人都可以通过登录页的注册入口创建账户，不需要邀请码。"}
+                      ? "用户需凭邀请码注册。"
+                      : "所有人都可自行注册。"}
                 </p>
               </div>
-              <div className="rounded-xl border border-line bg-surface/75 px-3.5 py-3">
+              <div>
                 <Check
                   label="邀请注册需要邮箱验证"
                   description={
                     !registration.mailEnabled && !registration.inviteVerifyEmail
-                      ? "还没有可用的发信服务器，先在下面配置 SMTP 才能打开。"
-                      : "关闭时，只有绑定了邮箱的邀请码会把该地址直接标为已确认。未绑定邮箱的邀请码不会自动确认。"
+                      ? "请先配置下方的发信服务。"
+                      : "关闭后，仅邀请指定的邮箱会自动标为已验证。"
                   }
                   checked={registration.inviteVerifyEmail}
                   onChange={(inviteVerifyEmail) => setRegistration({ ...registration, inviteVerifyEmail })}
@@ -103,7 +112,7 @@ export function AdminSystemPage() {
               </div>
             </div>
           ) : (
-            <p className="text-sm text-ink-soft">正在加载设置…</p>
+            !error && <p role="status" className="text-sm text-ink-soft">正在加载设置…</p>
           )}
         </Section>
 
@@ -111,7 +120,6 @@ export function AdminSystemPage() {
           <SMTPForm
             smtp={smtp}
             busy={savingSMTP}
-            onError={setError}
             onSaved={async (r) => {
               setRegistration(r.registration);
               setSmtp(r.smtp);
@@ -122,18 +130,19 @@ export function AdminSystemPage() {
           />
         )}
         {xmail && (
-          <XMailForm
-            xmail={xmail}
-            busy={savingXMail}
-            onError={setError}
-            onSaved={async (r) => {
-              setRegistration(r.registration);
-              setSmtp(r.smtp);
-              setXMail(r.xmail);
-              await reload();
-            }}
-            onBusy={setSavingXMail}
-          />
+          <div id="xmail" tabIndex={-1} className="scroll-mt-4 rounded-2xl">
+            <XMailForm
+              xmail={xmail}
+              busy={savingXMail}
+              onSaved={async (r) => {
+                setRegistration(r.registration);
+                setSmtp(r.smtp);
+                setXMail(r.xmail);
+                await reload();
+              }}
+              onBusy={setSavingXMail}
+            />
+          </div>
         )}
       </div>
     </AppShell>
@@ -143,17 +152,16 @@ export function AdminSystemPage() {
 function SMTPForm({
   smtp,
   busy,
-  onError,
   onSaved,
   onBusy,
 }: {
   smtp: SMTPSettings;
   busy: boolean;
-  onError: (msg: string) => void;
   onSaved: (r: SystemSettings) => Promise<void>;
   onBusy: (v: boolean) => void;
 }) {
   const toast = useToast();
+  const [error, setError] = useState("");
   const [host, setHost] = useState(smtp.host);
   const [port, setPort] = useState(String(smtp.port || 587));
   const [user, setUser] = useState(smtp.user);
@@ -175,7 +183,7 @@ function SMTPForm({
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     onBusy(true);
-    onError("");
+    setError("");
     try {
       const r = await api.updateSMTP({
         host: host.trim(),
@@ -189,7 +197,7 @@ function SMTPForm({
       await onSaved(r);
       toast(r.smtp.enabled ? "发信设置已保存" : "发信已停用");
     } catch (err) {
-      onError(errorMessage(err));
+      setError(errorMessage(err));
     } finally {
       onBusy(false);
     }
@@ -198,13 +206,13 @@ function SMTPForm({
   const reset = async () => {
     if (!window.confirm("放弃后台保存的发信配置，改回服务器环境变量里的值？")) return;
     onBusy(true);
-    onError("");
+    setError("");
     try {
       const r = await api.resetSMTP();
       await onSaved(r);
       toast("已改回环境变量中的发信配置");
     } catch (err) {
-      onError(errorMessage(err));
+      setError(errorMessage(err));
     } finally {
       onBusy(false);
     }
@@ -213,7 +221,7 @@ function SMTPForm({
   const disable = async () => {
     if (!window.confirm("停用后，邮箱验证、找回密码和邀请邮件都不会再发送。")) return;
     onBusy(true);
-    onError("");
+    setError("");
     try {
       const r = await api.updateSMTP({
         host: "",
@@ -227,7 +235,7 @@ function SMTPForm({
       await onSaved(r);
       toast("发信已停用");
     } catch (err) {
-      onError(errorMessage(err));
+      setError(errorMessage(err));
     } finally {
       onBusy(false);
     }
@@ -235,12 +243,12 @@ function SMTPForm({
 
   return (
     <Section
-      title="发信"
+      title="发信服务（SMTP）"
       description="用于邮箱验证、找回密码和邀请邮件。密码保存后不再显示。"
       icon="mail"
       action={
         <Badge tone={smtp.enabled ? "seal" : "plain"} dot={smtp.enabled}>
-          {smtp.enabled ? (smtp.source === "database" ? "已启用 · 后台配置" : "已启用 · 环境变量") : "未配置"}
+          {smtp.enabled ? (smtp.source === "database" ? "已启用（后台配置）" : "已启用（环境变量）") : "未配置"}
         </Badge>
       }
       onSubmit={submit}
@@ -261,13 +269,7 @@ function SMTPForm({
       }
     >
       <div className="space-y-4">
-        <p className="text-[0.8125rem] leading-5 text-ink-soft">
-          {smtp.source === "database"
-            ? "当前使用后台保存的配置，优先于环境变量。"
-            : smtp.enabled
-              ? "当前使用环境变量。在这里保存后，改为使用后台配置，重启也不会丢。"
-              : "还没有发信服务器。填写后保存即可，不必改环境变量或重启。"}
-        </p>
+        {error && <Notice>{error}</Notice>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="主机" value={host} onChange={(e) => setHost(e.target.value)} autoComplete="off" placeholder="smtp.example.com" />
           <Field label="端口" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(e.target.value)} required />
@@ -290,7 +292,7 @@ function SMTPForm({
             <div className="rounded-xl border border-line bg-surface/75 px-3.5 py-3">
               <Check
                 label="清除已保存的密码"
-                description="下次保存时去掉密码。如果还留着用户名，保存会被拒绝。"
+                description="请同时清空用户名。"
                 checked={clearPassword}
                 onChange={setClearPassword}
               />
@@ -305,17 +307,16 @@ function SMTPForm({
 function XMailForm({
   xmail,
   busy,
-  onError,
   onSaved,
   onBusy,
 }: {
   xmail: XMailSettings;
   busy: boolean;
-  onError: (msg: string) => void;
   onSaved: (r: SystemSettings) => Promise<void>;
   onBusy: (v: boolean) => void;
 }) {
   const toast = useToast();
+  const [error, setError] = useState("");
   const [baseUrl, setBaseUrl] = useState(xmail.baseUrl);
   const [apiKey, setApiKey] = useState("");
   const [clearKey, setClearKey] = useState(false);
@@ -329,13 +330,13 @@ function XMailForm({
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     onBusy(true);
-    onError("");
+    setError("");
     try {
       const r = await api.updateXMail({ baseUrl: baseUrl.trim(), apiKey, clearKey });
       await onSaved(r);
       toast(r.xmail.enabled ? "xmail 已保存" : "xmail 已停用");
     } catch (err) {
-      onError(errorMessage(err));
+      setError(errorMessage(err));
     } finally {
       onBusy(false);
     }
@@ -344,13 +345,13 @@ function XMailForm({
   const reset = async () => {
     if (!window.confirm("放弃后台保存的 xmail 配置，改回服务器环境变量里的值？")) return;
     onBusy(true);
-    onError("");
+    setError("");
     try {
       const r = await api.resetXMail();
       await onSaved(r);
       toast("已改回环境变量中的 xmail 配置");
     } catch (err) {
-      onError(errorMessage(err));
+      setError(errorMessage(err));
     } finally {
       onBusy(false);
     }
@@ -359,13 +360,13 @@ function XMailForm({
   const disable = async () => {
     if (!window.confirm("停用后，邮件中台和用户的收信都会关闭，直到重新填写。")) return;
     onBusy(true);
-    onError("");
+    setError("");
     try {
       const r = await api.updateXMail({ baseUrl: "", apiKey: "", clearKey: true });
       await onSaved(r);
       toast("xmail 已停用");
     } catch (err) {
-      onError(errorMessage(err));
+      setError(errorMessage(err));
     } finally {
       onBusy(false);
     }
@@ -373,12 +374,12 @@ function XMailForm({
 
   return (
     <Section
-      title="xmail"
-      description="收信用的 xmail 地址和 API Key。Key 保存后不再显示，也不会出现在操作记录里。"
+      title="收信服务（xmail）"
+      description="API Key 保存后不再显示，也不会写入操作记录。"
       icon="inbox"
       action={
         <Badge tone={xmail.enabled ? "seal" : "plain"} dot={xmail.enabled}>
-          {xmail.enabled ? (xmail.source === "database" ? "已启用 · 后台配置" : "已启用 · 环境变量") : "未配置"}
+          {xmail.enabled ? (xmail.source === "database" ? "已启用（后台配置）" : "已启用（环境变量）") : "未配置"}
         </Badge>
       }
       onSubmit={submit}
@@ -399,13 +400,7 @@ function XMailForm({
       }
     >
       <div className="space-y-4">
-        <p className="text-[0.8125rem] leading-5 text-ink-soft">
-          {xmail.source === "database"
-            ? "当前使用后台保存的配置，优先于环境变量。"
-            : xmail.enabled
-              ? "当前使用环境变量。在这里保存后，改为使用后台配置，重启也不会丢。"
-              : "还没有连接 xmail。填写地址和 API Key 后保存即可，不必改环境变量或重启。"}
-        </p>
+        {error && <Notice>{error}</Notice>}
         <Field
           label="地址"
           value={baseUrl}
@@ -425,7 +420,7 @@ function XMailForm({
           <div className="rounded-xl border border-line bg-surface/75 px-3.5 py-3">
             <Check
               label="清除已保存的 API Key"
-              description="下次保存时去掉 Key。如果还留着地址，保存会被拒绝。"
+              description="请同时清空 xmail 地址。"
               checked={clearKey}
               onChange={setClearKey}
             />

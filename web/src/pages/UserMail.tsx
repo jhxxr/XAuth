@@ -1,22 +1,20 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMailboxes, type UnifiedMailbox } from "../useMailboxes";
 import { Icon } from "../components/Icon";
 import { MailViewer } from "../components/MailViewer";
 import { AppShell } from "../components/Shell";
 import { Badge, EmptyState, Notice } from "../components/ui";
-import { formatDate, useSession } from "../session";
+import { useSession } from "../session";
 
 export function UserMailPage() {
   const { session } = useSession();
   const { mailboxes, error } = useMailboxes(session?.user?.id);
-  const [activeBox, setActiveBox] = useState<UnifiedMailbox | null>(null);
-  useEffect(() => {
-    const enabled = mailboxes?.filter((m) => m.status !== "disabled");
-    if (enabled?.length === 1) setActiveBox(enabled[0]);
-  }, [mailboxes]);
+  const [selected, setSelected] = useState<UnifiedMailbox | null>();
+  const enabled = mailboxes?.filter((m) => m.status !== "disabled");
+  const activeBox = selected === undefined && enabled?.length === 1 ? enabled[0] : selected;
 
   return (
-    <AppShell title="我的邮箱" description="查看管理员分配给你的专用收信邮箱、收到的邮件与最新验证码。">
+    <AppShell title="我的邮箱">
       {error && (
         <div className="mb-5">
           <Notice>{error}</Notice>
@@ -28,10 +26,10 @@ export function UserMailPage() {
           <span className="sr-only">正在载入邮箱...</span>
           {[0, 1].map((i) => (
             <div key={i} aria-hidden="true" className="panel flex items-center gap-4 p-5">
-              <span className="size-11 shrink-0 animate-pulse rounded-xl bg-ink/[0.06] motion-reduce:animate-none" />
+              <span className="size-11 shrink-0 rounded-xl bg-ink/[0.06]" />
               <span className="flex-1 space-y-2.5">
-                <span className="block h-3.5 w-2/3 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
-                <span className="block h-3 w-1/3 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
+                <span className="block h-3.5 w-2/3 rounded bg-ink/[0.06]" />
+                <span className="block h-3 w-1/3 rounded bg-ink/[0.06]" />
               </span>
             </div>
           ))}
@@ -40,20 +38,14 @@ export function UserMailPage() {
         <MailViewer
           address={activeBox.address}
           provider={activeBox.provider}
-          onBack={mailboxes.length > 1 ? () => setActiveBox(null) : undefined}
+          onBack={mailboxes.length > 1 ? () => setSelected(null) : undefined}
         />
       ) : mailboxes.length === 0 ? (
         !error && (
-          <EmptyState icon="inbox" title="暂无分配的邮箱" description="管理员分配邮箱后，你可以在这里查看邮件和最新验证码。" />
+          <EmptyState icon="inbox" title="暂无分配的邮箱" description="请联系管理员分配收信邮箱。" />
         )
       ) : (
-        <section aria-labelledby="my-mailboxes-title">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 id="my-mailboxes-title" className="eyebrow">
-              分配给你的邮箱 · {mailboxes.length}
-            </h2>
-            <p className="hidden text-[0.8125rem] text-ink-soft sm:block">点击进入收件箱</p>
-          </div>
+        <section aria-label="收信邮箱">
           <div className="grid gap-4 sm:grid-cols-2">
             {mailboxes.map((m) => {
               const disabled = m.status === "disabled";
@@ -62,8 +54,8 @@ export function UserMailPage() {
                   type="button"
                   key={`${m.provider}:${m.address}`}
                   disabled={disabled}
-                  onClick={() => setActiveBox(m)}
-                  className="panel group flex w-full items-center gap-4 p-5 text-left transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-stamp/45 hover:shadow-[var(--shadow-card-hover)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                  onClick={() => setSelected(m)}
+                  className="panel group flex w-full items-center gap-4 p-5 text-left transition-colors enabled:hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span
                     aria-hidden="true"
@@ -73,22 +65,17 @@ export function UserMailPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-mono text-[0.84375rem] font-semibold text-ink" title={m.address}>
+                      <span className="text-sm font-semibold text-ink [overflow-wrap:anywhere]" title={m.address}>
                         {m.address}
                       </span>
-                      <Badge tone={m.provider === "outlook" ? "stamp" : "plain"}>
-                        {m.provider === "outlook" ? "Outlook" : "xmail"}
-                      </Badge>
                       {disabled && <Badge tone="void">已停用</Badge>}
                     </span>
-                    <span className="mt-1 block truncate text-[0.8125rem] text-ink-soft">
-                      {m.remark ? `${m.remark} · ` : ""}分配于 {formatDate(m.assignedAt)}
+                    <span className="mt-1 flex flex-wrap gap-x-3 text-[0.8125rem] text-ink-soft [overflow-wrap:anywhere]">
+                      <span>{m.provider === "outlook" ? "Outlook" : "xmail"}</span>
+                      {m.remark && <span>{m.remark}</span>}
                     </span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-1 text-[0.8125rem] font-medium text-stamp">
-                    <span className="hidden sm:inline">{disabled ? "已停用" : "进入收件箱"}</span>
-                    {!disabled && <Icon name="chevron" className="size-4 transition-transform group-hover:translate-x-0.5" />}
-                  </span>
+                  {!disabled && <Icon name="chevron" className="size-4 text-ink-soft" />}
                 </button>
               );
             })}

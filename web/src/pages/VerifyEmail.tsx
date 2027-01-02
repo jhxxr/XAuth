@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api";
-import { AuthPanel, AuthStatus } from "../components/AuthPanel";
+import { AuthPanel } from "../components/AuthPanel";
 import { Centered } from "../components/Shell";
 import { Button, Notice } from "../components/ui";
 import { Link, navigate, useLocation } from "../router";
@@ -13,15 +13,20 @@ export function VerifyEmailPage() {
   const [state, setState] = useState<"working" | "ok" | "failed">("working");
   const [error, setError] = useState("");
 
+  // A verification link is single-use. Reuse the request if StrictMode replays the effect.
+  const verification = useRef<{ token: string; request: ReturnType<typeof api.verifyEmail> } | null>(null);
   useEffect(() => {
-    if (!session || !token) return;
+    if (!token) return;
     let live = true;
-    api.verifyEmail(token)
+    if (verification.current?.token !== token) {
+      verification.current = { token, request: api.verifyEmail(token) };
+    }
+    verification.current.request
       .then(async () => {
-        const fresh = await api.session();
         if (!live) return;
-        setUser(fresh.user);
         setState("ok");
+        const fresh = await api.session().catch(() => null);
+        if (live && fresh) setUser(fresh.user);
       })
       .catch((err) => {
         if (!live) return;
@@ -29,31 +34,27 @@ export function VerifyEmailPage() {
         setState("failed");
       });
     return () => { live = false; };
-  }, [session, token, setUser]);
+  }, [token, setUser]);
 
   if (!session) return <Centered>{null}</Centered>;
   return (
     <Centered>
-      <AuthPanel
-        title="邮箱验证"
-        status={state === "ok" ? <AuthStatus tone="issued" label="已确认" /> : state === "failed" ? <AuthStatus tone="void" label="已失效" /> : undefined}
-      >
+      <AuthPanel title={state === "ok" ? "邮箱已验证" : "验证邮箱"}>
         {!token ? (
           <div className="space-y-4">
-            <Notice>这个链接不完整，请从邮件里重新打开。</Notice>
-            <Link href="/account" className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">返回我的账户</Link>
+            <Notice>验证链接不完整，请从邮件中重新打开。</Notice>
+            <Link href={session.user ? "/settings" : "/login"} className="auth-link">{session.user ? "前往账户设置" : "返回登录"}</Link>
           </div>
         ) : state === "working" ? (
-          <p className="text-sm text-ink-soft">正在确认…</p>
+          <p className="text-sm text-ink-soft">正在验证邮箱…</p>
         ) : state === "ok" ? (
           <div className="space-y-4">
-            <p className="text-sm leading-relaxed text-ink-soft">邮箱已确认。应用现在会收到 email_verified = true。</p>
-            <Button className="w-full" onClick={() => navigate("/account", { replace: true })}>前往我的账户</Button>
+            <Button className="w-full" onClick={() => navigate(session.user ? "/account" : "/login", { replace: true })}>{session.user ? "前往我的账户" : "返回登录"}</Button>
           </div>
         ) : (
           <div className="space-y-4">
             <Notice>{error}</Notice>
-            <Link href="/account" className="inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp">返回我的账户重新发送</Link>
+            <Link href={session.user ? "/settings" : "/login"} className="auth-link">{session.user ? "前往账户设置" : "返回登录"}</Link>
           </div>
         )}
       </AuthPanel>

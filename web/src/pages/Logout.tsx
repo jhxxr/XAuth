@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, errorMessage } from "../api";
-import { AuthPanel, AuthStatus } from "../components/AuthPanel";
+import { AuthPanel } from "../components/AuthPanel";
 import { Centered } from "../components/Shell";
 import { Button, Notice } from "../components/ui";
 import { Link } from "../router";
@@ -31,20 +31,15 @@ export function LogoutPage() {
     }
   };
 
-  const link = "inline-block text-sm font-semibold underline decoration-line-strong underline-offset-4 transition-colors hover:text-stamp hover:decoration-stamp";
-
   return (
     <Centered>
-      <AuthPanel
-        title="退出 XAuth"
-        status={signedOut && <AuthStatus tone="void" label="已注销" />}
-      >
+      <AuthPanel title={signedOut ? "已退出 XAuth" : "退出登录"}>
         {signedOut ? (
           <div className="space-y-5">
-            <p className="max-w-[30ch] text-sm leading-relaxed text-ink-soft">
-              你已退出 XAuth。已经登录的其他应用不受影响，需要在应用内单独退出。
+            <p className="text-sm leading-relaxed text-ink-soft">
+              其他应用仍保持登录，请在各应用内单独退出。
             </p>
-            <Link href="/login" className={link}>
+            <Link href="/login" className="auth-link">
               重新登录
             </Link>
           </div>
@@ -52,14 +47,14 @@ export function LogoutPage() {
           <div className="space-y-5">
             {error && <Notice>{error}</Notice>}
             <p className="text-sm leading-relaxed">
-              要在这台设备上退出 <span className="font-semibold">{user.email}</span> 吗？
+              要在这台设备上退出 <span className="font-semibold break-all">{user.email}</span> 吗？
             </p>
-            <p className="text-sm leading-relaxed text-ink-soft">退出后，通过 XAuth 登录新应用需要重新输入密码。</p>
+            <p className="text-sm leading-relaxed text-ink-soft">退出后，其他应用仍保持登录。</p>
             <Button className="w-full" busy={busy} onClick={signOut}>
               退出 XAuth
             </Button>
-            <Link href="/account" className={link}>
-              留在登录状态
+            <Link href="/account" className="auth-link">
+              取消
             </Link>
           </div>
         )}

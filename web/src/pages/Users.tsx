@@ -3,7 +3,8 @@ import { api, errorMessage, type User } from "../api";
 import { useToast } from "../components/Dialog";
 import { AppShell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Avatar, Badge, Button, Notice, SearchField, TableSkeleton } from "../components/ui";
+import { updateQuery, useLocation } from "../router";
+import { activateRow, Avatar, Badge, Button, Notice, SearchField, TableSkeleton } from "../components/ui";
 import { formatDate, useSession } from "../session";
 import { CreateUserDialog, EditUserDialog } from "./UserDialogs";
 
@@ -13,7 +14,8 @@ export function UsersPage() {
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
-  const [query, setQuery] = useState("");
+  const query = useLocation().query.get("q") ?? "";
+  const [signingOut, setSigningOut] = useState("");
   const toast = useToast();
 
   useEffect(() => {
@@ -37,22 +39,21 @@ export function UsersPage() {
   return (
     <AppShell
       title="用户目录"
-      description={users ? `共 ${users.length} 位用户，${users.filter((u) => u.isAdmin).length} 位管理员。` : undefined}
       actions={<Button onClick={() => setCreating(true)}><Icon name="plus" className="size-4" />添加用户</Button>}
     >
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <SearchField value={query} onChange={setQuery} placeholder="搜索邮箱或名称" label="搜索用户" className="w-full max-w-xs" />
+        <SearchField value={query} onChange={(q) => updateQuery({ q }, true)} placeholder="搜索邮箱或名称" label="搜索用户" className="min-w-0 flex-1 sm:max-w-sm" />
         {users && query && <p className="text-[0.8125rem] text-ink-soft tabular-nums">找到 {shown.length} 位</p>}
       </div>
       {!users && !error && <TableSkeleton rows={5} />}
       {users && (
         <div className="panel overflow-x-auto">
-          <table className="data-table min-w-[640px]">
+          <table className="data-table" aria-label="用户目录">
             <thead>
               <tr>
-                {["用户", "身份", "状态", "最近登录", ""].map((h, i) => (
-                  <th key={i} scope="col">
+                {["用户", "身份", "状态", "最近登录", "操作"].map((h, i) => (
+                  <th key={i} scope="col" className={h === "操作" ? "text-right" : undefined}>
                     {h}
                   </th>
                 ))}
@@ -60,32 +61,34 @@ export function UsersPage() {
             </thead>
             <tbody>
               {shown.map((u) => (
-                <tr key={u.id}>
-                  <td>
+                <tr key={u.id} className="action-row" onClick={(e) => activateRow(e, () => setEditing(u))}>
+                  <td className="row-title">
                     <div className="flex items-center gap-3">
                       <Avatar text={u.name || u.email} src={u.avatarUrl} tone={u.isAdmin ? "ink" : "plain"} />
                       <div className="min-w-0">
-                        <p className="truncate font-medium">{u.name || u.email}</p>
-                        {u.name && <p className="truncate text-[0.8125rem] text-ink-soft">{u.email}</p>}
+                        <p className="font-medium [overflow-wrap:anywhere]">{u.name || u.email}</p>
+                        {u.name && <p className="text-[0.8125rem] [overflow-wrap:anywhere] text-ink-soft">{u.email}</p>}
                       </div>
                     </div>
                   </td>
-                  <td>{u.isAdmin ? <Badge tone="ink">管理员</Badge> : <Badge>成员</Badge>}</td>
+                  <td className="user-role text-ink-soft">{u.isAdmin ? "管理员" : "成员"}</td>
                   <td>
                     <div className="flex flex-wrap gap-1.5">
-                      {u.disabled ? <Badge tone="void" dot>已停用</Badge> : <Badge tone="seal" dot>启用</Badge>}
-                      {u.emailVerified && <Badge>邮箱已确认</Badge>}
+                      {u.disabled && <Badge tone="void">已停用</Badge>}
+                      {u.emailVerified ? <span className="text-[0.8125rem] text-ink-soft">邮箱已验证</span> : <Badge tone="amber">邮箱未验证</Badge>}
                     </div>
                   </td>
-                  <td className="whitespace-nowrap text-ink-soft">{u.lastLoginAt ? formatDate(u.lastLoginAt) : <span className="text-ink-faint">从未登录</span>}</td>
-                  <td className="text-right whitespace-nowrap">
+                  <td data-label={u.lastLoginAt ? "最近登录" : undefined} className="whitespace-nowrap text-ink-soft">{u.lastLoginAt ? formatDate(u.lastLoginAt) : <span className="text-ink-faint">从未登录</span>}</td>
+                  <td className="row-actions text-right whitespace-nowrap">
                     {u.id !== session?.user?.id && (
-                      <Button variant="ghost" size="sm" onClick={async () => {
+                      <Button variant="ghost" size="sm" className="hover:!text-void" disabled={!!signingOut} busy={signingOut === u.id} onClick={async () => {
                         if (!window.confirm(`退出 ${u.email} 的所有设备并使其令牌失效？`)) return;
+                        setSigningOut(u.id);
                         try { await api.forceSignOut(u.id); toast("已退出该用户的所有设备"); } catch (e) { setError(errorMessage(e)); }
+                        finally { setSigningOut(""); }
                       }}>退出所有设备</Button>
                     )}
-                    <Button variant="ghost" size="sm" onClick={() => setEditing(u)} aria-label={`编辑 ${u.email}`}>
+                    <Button variant="secondary" size="sm" onClick={() => setEditing(u)} aria-label={`编辑 ${u.email}`}>
                       编辑
                     </Button>
                   </td>
@@ -93,7 +96,7 @@ export function UsersPage() {
               ))}
             </tbody>
           </table>
-          {shown.length === 0 && <p className="p-8 text-center text-sm text-ink-soft">没有匹配“{query.trim()}”的用户。</p>}
+          {shown.length === 0 && <p className="p-8 text-center text-sm text-ink-soft">没有匹配的用户。<button type="button" className="underline" onClick={() => updateQuery({ q: "" }, true)}>清空搜索</button></p>}
         </div>
       )}
       <CreateUserDialog open={creating} onClose={() => setCreating(false)} onSaved={saved} />

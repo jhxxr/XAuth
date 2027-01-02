@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "rea
 import { ApiError, api, errorMessage, type DeviceSession, type Grant, type Passkey, type User } from "../api";
 import {
   AVATAR_ACCEPT,
-  MAX_AVATAR_BYTES,
   MAX_SOURCE_BYTES,
   checkAvatarFile,
   formatBytes,
@@ -99,15 +98,12 @@ function AvatarEditor({ user }: { user: User }) {
         </span>
         <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1">
           <p className="text-[0.8125rem] leading-5 text-ink-soft">
-            拖入或选择图片。支持 PNG、JPEG、WebP 和 GIF，原图不超过 {formatBytes(MAX_SOURCE_BYTES)}。
-          </p>
-          <p className="mt-0.5 text-[0.75rem] leading-5 text-ink-faint">
-            上传后会自动裁成方形并压缩，保存的头像不超过 {formatBytes(MAX_AVATAR_BYTES)}。
+            拖入或选择 PNG、JPEG、WebP 或 GIF，最大 {formatBytes(MAX_SOURCE_BYTES)}。图片会裁成方形。
           </p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {shown && (
-            <Button variant="ghost" size="sm" className="hover:text-void" busy={busy && !preview} disabled={busy} onClick={remove}>
+            <Button variant="ghost" size="sm" className="!text-void" busy={busy && !preview} disabled={busy} onClick={remove}>
               移除
             </Button>
           )}
@@ -158,16 +154,8 @@ function ProfileForm({ user }: { user: User }) {
     <Section
       icon="user"
       title="个人资料"
-      description="这里设置你在 XAuth 各页面显示的名称和头像。"
       onSubmit={submit}
-      footer={
-        <>
-          <p className="mr-auto text-[0.8125rem] text-ink-soft">最多 64 个字符。</p>
-          <Button type="submit" size="sm" busy={busy}>
-            保存
-          </Button>
-        </>
-      }
+      footer={<Button type="submit" size="sm" busy={busy}>保存名称</Button>}
     >
       <div className="space-y-4">
         {error && <Notice>{error}</Notice>}
@@ -176,10 +164,10 @@ function ProfileForm({ user }: { user: User }) {
           <span className="break-all">{user.email}</span>
           <Badge tone={user.emailVerified ? "seal" : "amber"}>{user.emailVerified ? "邮箱已验证" : "邮箱未验证"}</Badge>
         </div>
-        <p className="text-xs text-ink-soft">
-          注册于 {formatDate(user.createdAt)}{user.lastLoginAt && ` · 最近登录 ${formatDate(user.lastLoginAt)}`}
+        <p className="flex flex-wrap gap-x-4 text-[0.8125rem] text-ink-soft">
+          <span>注册于 {formatDate(user.createdAt)}</span>{user.lastLoginAt && <span>最近登录 {formatDate(user.lastLoginAt)}</span>}
         </p>
-        <Field label="名称" name="name" defaultValue={user.name} maxLength={64} autoComplete="name" placeholder={user.email} className="max-w-md" />
+        <Field label="显示名称" name="name" defaultValue={user.name} maxLength={64} autoComplete="name" placeholder={user.email} />
       </div>
     </Section>
   );
@@ -209,8 +197,7 @@ function VerifyEmail() {
   return (
     <Section
       icon="mail"
-      title="确认邮箱"
-      description="确认后，应用会收到 email_verified = true。"
+      title="验证邮箱"
       action={
         <Button variant="secondary" size="sm" busy={busy} onClick={send}>
           发送验证邮件
@@ -219,9 +206,7 @@ function VerifyEmail() {
     >
       <div className="space-y-3">
         {error && <Notice>{error}</Notice>}
-        <Notice tone="info">
-          你的邮箱还没有确认。我们会把一次性链接发到 <span className="font-medium">{user.email}</span>，30 分钟内有效。
-        </Notice>
+        <p className="text-sm text-ink-soft">验证链接将发送到注册邮箱，30 分钟内有效。</p>
       </div>
     </Section>
   );
@@ -324,27 +309,28 @@ function Passkeys() {
     <Section
       icon="fingerprint"
       title="通行密钥"
-      description="用指纹、面容或设备 PIN 登录，不用输密码。"
+      description="可用指纹、面容或设备 PIN 登录。"
       action={
         <Button variant="secondary" size="sm" busy={busy} onClick={add}>
-          {!busy && <Icon name="plus" className="size-3.5" />}
+          <Icon name="plus" className="size-4" />
           添加通行密钥
         </Button>
       }
     >
       {error && <div className="mb-3"><Notice>{error}</Notice></div>}
+      {!rows && !error && <div role="status" aria-label="正在加载" className="skeleton h-10" />}
       <div className="divide-y divide-line/80">
         {rows?.map((row) => (
           <ListRow
             key={row.id}
             icon="key"
             title={row.name}
-            meta={<>添加于 {formatDate(row.createdAt)}{row.lastUsedAt ? ` · 最近使用 ${formatDate(row.lastUsedAt)}` : ""}</>}
-            action={<Button variant="ghost" size="sm" className="hover:text-void" disabled={rows.length <= 1 && !hasPassword} onClick={() => remove(row)}>删除</Button>}
+            meta={<><span>添加于 {formatDate(row.createdAt)}</span>{row.lastUsedAt && <span>最近使用 {formatDate(row.lastUsedAt)}</span>}</>}
+            action={<Button variant="ghost" size="sm" className="!text-void" disabled={rows.length <= 1 && !hasPassword} onClick={() => remove(row)}>删除</Button>}
           />
         ))}
       </div>
-      {rows?.length === 0 && <Empty icon="fingerprint">还没有通行密钥。添加后，登录页会多出一个“使用通行密钥”按钮。</Empty>}
+      {rows?.length === 0 && <Empty icon="fingerprint">尚未添加通行密钥。</Empty>}
       {rows?.length === 1 && !hasPassword && <p className="mt-3 text-[0.8125rem] text-ink-soft">这是你唯一的登录方式，不能删除。请先设置密码。</p>}
     </Section>
   );
@@ -353,13 +339,14 @@ function Passkeys() {
 function deviceName(userAgent: string) {
   const browser = /Edg\//.test(userAgent) ? "Edge" : /Chrome\//.test(userAgent) ? "Chrome" : /Firefox\//.test(userAgent) ? "Firefox" : /Safari\//.test(userAgent) ? "Safari" : "浏览器";
   const os = /Windows/.test(userAgent) ? "Windows" : /Mac OS/.test(userAgent) ? "macOS" : /Android/.test(userAgent) ? "Android" : /iPhone|iPad/.test(userAgent) ? "iOS" : "未知系统";
-  return `${browser} · ${os}`;
+  return `${os} 上的 ${browser}`;
 }
 
 function Devices({ onCurrentEnded }: { onCurrentEnded: () => void }) {
   const toast = useToast();
   const [rows, setRows] = useState<DeviceSession[] | null>(null);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const load = () => api.sessions().then((r) => setRows(r.sessions)).catch((e) => setError(errorMessage(e)));
   useEffect(() => { void load(); }, []);
 
@@ -376,16 +363,24 @@ function Devices({ onCurrentEnded }: { onCurrentEnded: () => void }) {
     <Section
       icon="monitor"
       title="登录设备"
-      description="退出某台设备后，那台设备上的浏览器需要重新登录。"
       action={(rows?.length ?? 0) > 1 && (
-        <Button variant="secondary" size="sm" onClick={async () => {
-          const r = await api.revokeOtherSessions();
-          toast(`已退出其余 ${r.revoked} 台设备`);
-          await load();
-        }}>退出其余全部设备</Button>
+        <Button variant="secondary" size="sm" busy={busy} onClick={async () => {
+          setBusy(true);
+          setError("");
+          try {
+            const r = await api.revokeOtherSessions();
+            toast(`已退出其余 ${r.revoked} 台设备`);
+            await load();
+          } catch (e) {
+            setError(errorMessage(e));
+          } finally {
+            setBusy(false);
+          }
+        }}>退出其他设备</Button>
       )}
     >
       {error && <div className="mb-3"><Notice>{error}</Notice></div>}
+      {!rows && !error && <div role="status" aria-label="正在加载" className="skeleton h-10" />}
       <div className="divide-y divide-line/80">
         {rows?.map((row) => (
           <ListRow
@@ -393,8 +388,8 @@ function Devices({ onCurrentEnded }: { onCurrentEnded: () => void }) {
             icon="monitor"
             title={deviceName(row.userAgent)}
             badge={row.current && <Badge tone="seal" dot>当前设备</Badge>}
-            meta={<><span className="tabular-nums">{row.ip || "未知地址"}</span> · 最近使用 {formatDate(row.lastSeen)}</>}
-            action={<Button variant="ghost" size="sm" className="hover:text-void" onClick={() => remove(row)}>退出</Button>}
+            meta={<><span className="tabular-nums">{row.ip || "未知地址"}</span><span>最近使用 {formatDate(row.lastSeen)}</span></>}
+            action={<Button variant="ghost" size="sm" className="!text-void" disabled={busy} onClick={() => remove(row)}>退出</Button>}
           />
         ))}
       </div>
@@ -413,6 +408,7 @@ function Grants() {
     <Section icon="apps" title="已授权应用" description="撤销后，应用保存的登录会在下次使用时失效。">
       {error && <div className="mb-3"><Notice>{error}</Notice></div>}
       {rows?.length === 0 && <Empty icon="apps">还没有应用通过 XAuth 保持登录。</Empty>}
+      {!rows && !error && <div role="status" aria-label="正在加载" className="skeleton h-10" />}
       <div className="divide-y divide-line/80">
         {rows?.map((row) => (
           <ListRow
@@ -421,7 +417,7 @@ function Grants() {
             title={row.clientName}
             badge={row.refresh && <Badge tone="stamp">会保持登录</Badge>}
             meta={<>{row.hasActiveTokens ? "最近使用" : "授权于"} {formatDate(row.lastUsed)}</>}
-            action={<Button variant="ghost" size="sm" className="hover:text-void" onClick={async () => {
+            action={<Button variant="ghost" size="sm" className="!text-void" onClick={async () => {
               if (!window.confirm(`撤销 ${row.clientName} 的登录？`)) return;
               try { await api.revokeGrant(row.clientId); toast("已撤销授权"); await load(); } catch (e) { setError(errorMessage(e)); }
             }}>撤销</Button>}
@@ -445,7 +441,7 @@ export function SettingsPage() {
   const user = session?.user;
   if (!user) return null;
   return (
-    <AppShell title="账户设置" description="管理你的资料、登录方式和已授权的应用。" width="narrow">
+    <AppShell title="账户设置" width="narrow">
       <div className="space-y-5">
         <ProfileForm user={user} />
         <VerifyEmail />
